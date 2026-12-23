@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CCE Studio — Mesin Automasi Riset, Hook & Skrip Video Pendek</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body { font-family: 'Inter', system-ui, sans-serif; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 9999px; }
+    .nav-btn.active {
+      background: rgba(99,102,241,0.12);
+      color: #4f46e5;
+    }
+    .dark .nav-btn.active {
+      background: rgba(99,102,241,0.22);
+      color: #a5b4fc;
+    }
+    .step-pill.active {
+      background: #4f46e5;
+      color: #ffffff;
+    }
+    .toast-in { animation: toastSlide 0.2s ease-out forwards; }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+  <div class="flex h-screen overflow-hidden">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="mobile-overlay" class="fixed inset-0 z-30 hidden bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:static lg:translate-x-0">
+      <!-- Brand Header -->
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
+            <i data-lucide="zap" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <div class="text-sm font-extrabold tracking-tight">CCE Studio</div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Hook & Script MVP</div>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" aria-label="Tutup menu">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <!-- Workspace Switcher -->
+      <div class="border-b border-slate-200 p-3 dark:border-slate-800">
+        <label class="mb-1 block px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace / Brand</label>
+        <div class="flex gap-1.5">
+          <select id="workspace-select" class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"></select>
+          <button id="new-ws-btn" class="shrink-0 rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300" title="Tambah Workspace / Brand">
+            <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pipeline Nav -->
+      <nav class="flex-1 space-y-1 overflow-y-auto p-3 text-sm font-medium">
+        <div class="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Alur Automasi</div>
+        <button data-tab="research" class="nav-btn active flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <span class="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-[10px] font-bold text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">1</span>
+          <span>Riset & Angle</span>
+        </button>
+        <button data-tab="hooks" class="nav-btn flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <span class="flex h-5 w-5 items-center justify-center rounded-md bg-violet-100 text-[10px] font-bold text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">2</span>
+          <span>Mesin Hook</span>
+          <span id="badge-hooks" class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">0</span>
+        </button>
+        <button data-tab="script" class="nav-btn flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <span class="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">3</span>
+          <span>Script Studio</span>
+        </button>
+        <button data-tab="library" class="nav-btn flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <span class="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-[10px] font-bold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">4</span>
+          <span>Bank Konten</span>
+          <span id="badge-library" class="ml-auto rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">0</span>
+        </button>
+
+        <div class="px-2.5 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Siap Jadi SaaS</div>
+        <button data-tab="blueprint" class="nav-btn flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <i data-lucide="layers" class="h-4 w-4 text-slate-400"></i>
+          <span>Prompt API & Peta SaaS</span>
+        </button>
+      </nav>
+
+      <!-- Footer -->
+      <div class="border-t border-slate-200 p-3 dark:border-slate-800">
+        <div class="mb-2.5 rounded-xl bg-slate-50 p-2.5 text-[10px] leading-relaxed text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+          <strong class="text-slate-700 dark:text-slate-200">Prototipe Interaktif:</strong> Semua proses berjalan lokal di browser (rule-based generator) tanpa perlu API key.
+        </div>
+        <button id="theme-toggle" class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <i data-lucide="moon" class="h-3.5 w-3.5 dark:hidden"></i>
+          <i data-lucide="sun" class="hidden h-3.5 w-3.5 dark:block"></i>
+          <span id="theme-text">Mode Gelap</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <!-- Top Bar -->
+      <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 lg:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <button id="open-sidebar-btn" class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden" aria-label="Buka menu">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="header-title" class="truncate text-base font-bold tracking-tight sm:text-lg">1. Riset & Pemetaan Angle</h1>
+            <p id="header-subtitle" class="hidden truncate text-xs text-slate-500 dark:text-slate-400 sm:block">Ubah topik, produk, atau masalah audiens menjadi sudut pandang video pendek</p>
+          </div>
+        </div>
+        <div class="hidden items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-800 md:flex">
+          <button data-tab-pill="research" class="step-pill active rounded-full px-3 py-1 transition">Riset</button>
+          <button data-tab-pill="hooks" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Hook</button>
+          <button data-tab-pill="script" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Skrip</button>
+          <button data-tab-pill="library" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Bank</button>
+        </div>
+      </header>
+
+      <!-- Workspace Canvas -->
+      <main id="main-area" class="flex-1 overflow-y-auto p-4 sm:p-6"></main>
+    </div>
+  </div>
+
+  <!-- New Workspace Modal -->
+  <div id="ws-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold">Tambah Workspace / Brand Baru</h3>
+        <button id="close-ws-modal" class="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <form id="ws-form" class="space-y-3 text-xs">
+        <div>
+          <label class="mb-1 block font-semibold">Nama Brand / Workspace</label>
+          <input id="new-ws-name" type="text" required placeholder="cth: Skincare Glow ID" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="mb-1 block font-semibold">Niche Utama</label>
+          <input id="new-ws-niche" type="text" required placeholder="cth: Kecantikan & perawatan kulit" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancel-ws-modal" class="rounded-lg border border-slate-200 px-3 py-2 font-semibold dark:border-slate-700">Batal</button>
+          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">Buat Workspace</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script>
+  // =========================================================================
+  // 1. PRESETS & STATE MODEL (MULTI-WORKSPACE SAAS READY)
+  // =========================================================================
+
+  const PRESETS = [
+    {
+      label: 'Kopi Lokal (F&B)',
+      topic: 'Es kopi susu gula aren Rp18 ribu untuk pekerja kantoran',
+      audience: 'Karyawan kantor usia 22–35 tahun yang sering ngantuk siang',
+      pain: 'Kopi kafe mahal tapi kopi saset bikin perut perih dan terlalu manis',
+      goal: 'Dapat kopi enak, segar, harga masuk akal, dan bikin fokus kerja',
+      platform: 'TikTok & Reels',
+      tone: 'Santai & Relatable'
+    },
+    {
+      label: 'Skincare Jerawat',
+      topic: 'Serum niacinamide & centella untuk kulit sensitif berjerawat',
+      audience: 'Mahasiswa & pekerja muda yang sering breakout karena stres',
+      pain: 'Sudah ganti-ganti skincare tapi malah makin iritasi dan perih',
+      goal: 'Kulit tenang, bekas jerawat memudar dalam beberapa minggu',
+      platform: 'TikTok & Shorts',
+      tone: 'Edukatif & Praktis'
+    },
+    {
+      label: 'Kursus Excel / Karir',
+      topic: 'Kelas kilat Excel & pivot table untuk admin dan fresh graduate',
+      audience: 'Fresh graduate & staf admin yang sering lembur rekap data',
+      pain: 'Bingung pakai rumus, sering salah hitung, dan kerjaan lambat selesai',
+      goal: 'Kerja 2x lebih cepat dan lebih percaya diri saat melamar kerja',
+      platform: 'Reels & Shorts',
+      tone: 'Tegas & Berani'
+    },
+    {
+      label: 'Jasa Desain UMKM',
+      topic: 'Paket desain feed & kemasan untuk UMKM kuliner',
+      audience: 'Pemilik usaha makanan/minuman yang jualan online',
+      pain: 'Produk enak tapi foto & kemasan terlihat biasa sehingga kalah saing',
+      goal: 'Tampilan brand lebih profesional dan menaikkan konversi pembeli',
+      platform: 'TikTok & Reels',
+      tone: 'Storytelling'
+    }
+  ];
+
+  const HOOK_PATTERNS = [
+    { id: 'curiosity', name: 'Penasaran (Gap)', color: 'indigo', visual: 'Zoom-in cepat + teks besar 4–6 kata di tengah layar' },
+    { id: 'contrarian', name: 'Kontroversial / Mitos', color: 'rose', visual: 'Ekspresi tegas geleng kepala + coret mitos di layar' },
+    { id: 'pain', name: 'Masalah–Solusi', color: 'amber', visual: 'Tunjukkan situasi frustrasi 2 detik lalu transisi hasil' },
+    { id: 'number', name: 'Angka & Bukti', color: 'emerald', visual: 'Tampilkan grafik/nota/angka besar kontras tinggi' },
+    { id: 'pov', name: 'Cerita / POV', color: 'violet', visual: 'Shot natural dari sudut pandang kamera depan (candid)' },
+    { id: 'warning', name: 'Peringatan (Jangan)', color: 'orange', visual: 'Isyarat tangan stop + banner peringatan merah' }
+  ];
+
+  function createInitialState() {
+    return {
+      tab: 'research',
+      activeWorkspaceId: 'ws-1',
+      workspaces: [
+        {
+          id: 'ws-1',
+          name: 'Kopi Senja (Brand F&B)',
+          niche: 'Kopi susu & gaya hidup pekerja',
+          brief: { ...PRESETS[0] },
+          products: [
+            {
+              id: 'prod-1',
+              name: PRESETS[0].topic,
+              audience: PRESETS[0].audience,
+              pain: PRESETS[0].pain,
+              goal: PRESETS[0].goal,
+              platform: PRESETS[0].platform,
+              tone: PRESETS[0].tone,
+              selected: true
+            },
+            {
+              id: 'prod-2',
+              name: 'Matcha Oat Latte Dingin Rp24 ribu',
+              audience: 'Pekerja & mahasiswa yang kurang cocok dengan kafein tinggi',
+              pain: 'Ingin minuman segar untuk fokus tapi kopi sering bikin jantung berdebar',
+              goal: 'Tetap fokus kerja seharian tanpa rasa deg-degan dan tidak terlalu manis',
+              platform: 'TikTok & Reels',
+              tone: 'Santai & Relatable',
+              selected: true
+            }
+          ],
+          angles: [],
+          hooks: [],
+          selectedAngleId: null,
+          selectedPatterns: ['curiosity', 'contrarian', 'pain', 'number', 'pov', 'warning'],
+          currentScript: {
+            title: 'Jangan beli kopi mahal sebelum cek 1 hal ini',
+            hookText: 'Kalau setiap jam 2 siang kamu ngantuk dan masih beli kopi 40 ribuan, coba berhenti sebentar.',
+            hookPattern: 'Peringatan (Jangan)',
+            hookVisual: 'Isyarat tangan stop + pegang 2 gelas kopi sebagai pembanding harga',
+            duration: 45,
+            ctaType: 'Komen Keyword',
+            ctaText: 'Komen "KOPI" nanti aku kirim rekomendasi racikan & promo terdekat di kotamu!',
+            beats: [
+              { time: '3–12 dtk', role: 'Validasi Masalah', spoken: 'Masalahnya bukan kamu kurang tidur aja. Banyak kopi susu kekinian isinya kebanyakan gula cair, bukan espresso yang bikin fokus.', visual: 'B-roll tuang gula cair vs shot espresso pekat' },
+              { time: '12–28 dtk', role: 'Solusi / Insight', spoken: 'Yang kamu butuh itu rasio kopi pas, gula aren asli secukupnya, dan harga yang masuk akal buat harian — cukup Rp18 ribuan.', visual: 'Close-up menu & proses racik es kopi susu gula aren' },
+              { time: '28–40 dtk', role: 'Bukti / Hasil', spoken: 'Rasanya tetap creamy, lambung lebih aman, dan sisa budget harianmu bisa buat hal lain yang lebih penting.', visual: 'Ekspresi puas setelah seruput pertama + teks penghematan' }
+            ]
+          },
+          library: [
+            {
+              id: 'lib-demo-1',
+              type: 'script',
+              title: 'Jangan beli kopi mahal sebelum cek 1 hal ini',
+              pattern: 'Peringatan (Jangan)',
+              hook: 'Kalau setiap jam 2 siang kamu ngantuk dan masih beli kopi 40 ribuan, coba berhenti sebentar.',
+              status: 'Siap Syuting',
+              platform: 'TikTok & Reels',
+              views: 0,
+              saves: 0,
+              updatedAt: 'Hari ini'
+            },
+            {
+              id: 'lib-demo-2',
+              type: 'hook',
+              title: 'Hook Mitos Kopi Saset',
+              pattern: 'Kontroversial / Mitos',
+              hook: 'Banyak yang mengira kopi saset paling hemat — padahal efek gula berlebihnya malah bikin cepat lemas.',
+              status: 'Ide',
+              platform: 'TikTok & Shorts',
+              views: 0,
+              saves: 0,
+              updatedAt: 'Hari ini'
+            }
+          ]
+        },
+        {
+          id: 'ws-2',
+          name: 'Ruang Karir (Personal Brand)',
+          niche: 'Excel, produktivitas & tips karir',
+          brief: { ...PRESETS[2] },
+          products: [
+            {
+              id: 'prod-3',
+              name: PRESETS[2].topic,
+              audience: PRESETS[2].audience,
+              pain: PRESETS[2].pain,
+              goal: PRESETS[2].goal,
+              platform: PRESETS[2].platform,
+              tone: PRESETS[2].tone,
+              selected: true
+            },
+            {
+              id: 'prod-4',
+              name: 'Template CV ATS & Simulasi Interview',
+              audience: 'Fresh graduate yang sudah kirim puluhan lamaran tapi jarang dipanggil',
+              pain: 'CV tidak lolos screening awal dan bingung menjawab pertanyaan HRD',
+              goal: 'Panggilan interview meningkat dan lebih siap saat sesi wawancara',
+              platform: 'Reels & Shorts',
+              tone: 'Edukatif & Praktis',
+              selected: true
+            }
+          ],
+          angles: [],
+          hooks: [],
+          selectedAngleId: null,
+          selectedPatterns: ['curiosity', 'contrarian', 'pain', 'number', 'pov', 'warning'],
+          currentScript: null,
+          library: [
+            {
+              id: 'lib-demo-3',
+              type: 'hook',
+              title: 'Hook Lembur Rekap Data',
+              pattern: 'Angka & Bukti',
+              hook: '3 rumus Excel sederhana ini bisa memangkas waktu rekap data dari 2 jam jadi cuma 10 menit.',
+              status: 'Draf',
+              platform: 'Reels & Shorts',
+              views: 12400,
+              saves: 840,
+              updatedAt: 'Kemarin'
+            }
+          ]
+        }
+      ],
+      libFilter: 'ALL',
+      inputMode: 'form',
+      includeComparison: true,
+      angleFilter: 'ALL'
+    };
+  }
+
+  let state = createInitialState();
+
+  try {
+    const raw = localStorage.getItem('cce_hook_engine_mvp_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0) {
+        parsed.workspaces.forEach(w => {
+          if (!Array.isArray(w.products)) {
+            w.products = w.brief ? [{ id: 'prod-mig-' + w.id, name: w.brief.topic || w.name, audience: w.brief.audience || '', pain: w.brief.pain || '', goal: w.brief.goal || '', platform: w.brief.platform || 'TikTok & Reels', tone: w.brief.tone || 'Santai & Relatable', selected: true }] : [];
+          }
+        });
+        state = { inputMode: 'form', includeComparison: true, angleFilter: 'ALL', ...parsed };
+      }
+    }
+  } catch (e) { /* ignore storage errors */ }
+
+  function saveState() {
+    try {
+      localStorage.setItem('cce_hook_engine_mvp_v1', JSON.stringify(state));
+    } catch (e) { /* ignore */ }
+  }
+
+  function ws() {
+    return state.workspaces.find(w => w.id === state.activeWorkspaceId) || state.workspaces[0];
+  }
+
+  function uid(prefix = 'id') {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function toast(msg, type = 'success') {
+    const box = document.getElementById('toast-box');
+    const cls = type === 'error'
+      ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200'
+      : type === 'info'
+        ? 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200';
+    const el = document.createElement('div');
+    el.className = `toast-in pointer-events-auto rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-lg ${cls}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+  }
+
+  function copyText(txt, msg = 'Disalin ke clipboard') {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast(msg)).catch(() => fallbackCopy(txt, msg));
+    } else fallbackCopy(txt, msg);
+  }
+
+  function fallbackCopy(txt, msg) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast(msg); }
+    catch { toast('Gagal menyalin', 'error'); }
+    ta.remove();
+  }
+
+  // =========================================================================
+  // 2. GENERATOR LOGIC (DYNAMIC & TAILORED TO BRIEF)
+  // =========================================================================
+
+  function shortTopic(t) {
+    const words = (t || '').trim().split(/\s+/).filter(Boolean);
+    return words.length > 7 ? words.slice(0, 7).join(' ') : (t || 'topik ini');
+  }
+
+  function generateComparisonAngles(products) {
+    if (products.length < 2) return [];
+    const a = shortTopic(products[0].name);
+    const b = shortTopic(products[1].name);
+    const extra = products.length > 2 ? ` (+${products.length - 2} produk lain)` : '';
+    return [
+      {
+        id: uid('ang'),
+        productId: 'comparison',
+        productName: 'Perbandingan Produk',
+        isComparison: true,
+        category: 'Komparasi A vs B',
+        title: `Bingung pilih ${a} vs ${b}? Cek bedanya dalam 30 detik`,
+        summary: `Bandingkan langsung untuk siapa ${a} dan untuk siapa ${b}${extra} agar penonton tidak salah pilih sebelum membeli.`,
+        psychology: 'Decision fatigue relief — mempercepat keputusan beli & meningkatkan komentar pilihan.',
+        retentionTarget: 'Sangat tinggi (komentar & konversi)'
+      },
+      {
+        id: uid('ang'),
+        productId: 'comparison',
+        productName: 'Perbandingan Produk',
+        isComparison: true,
+        category: 'Bundle / Kombinasi',
+        title: `Kenapa kombinasi ${a} + ${b} hasilnya jauh lebih maksimal`,
+        summary: `Tunjukkan bagaimana keduanya saling melengkapi masalah audiens yang berbeda dalam satu rutinitas/paket hemat.`,
+        psychology: 'Perceived value upgrade — menaikkan rata-rata nilai pesanan (AOV).',
+        retentionTarget: 'Tinggi (saves & klik bio)'
+      }
+    ];
+  }
+
+  function generateAnglesFromBrief(brief, productMeta = null) {
+    const pName = productMeta ? productMeta.name : brief.topic;
+    const pId = productMeta ? productMeta.id : 'single';
+    const topicShort = shortTopic(brief.topic);
+    const aud = brief.audience || 'audiens kamu';
+    const pain = brief.pain || 'masalah yang sering terjadi';
+    const goal = brief.goal || 'hasil yang lebih baik';
+
+    return [
+      {
+        id: uid('ang'),
+        productId: pId,
+        productName: shortTopic(pName),
+        isComparison: false,
+        category: 'Kesalahan Umum',
+        title: `Kesalahan fatal saat menghadapi: ${pain}`,
+        summary: `Bongkar 1 kebiasaan yang tanpa sadar bikin ${aud} terus mengulang masalah ini sebelum mengenalkan ${topicShort}.`,
+        psychology: 'Loss aversion & relevansi langsung — penonton merasa “ini gue banget”.',
+        retentionTarget: 'Tinggi (3 dtk & 15 dtk)'
+      },
+      {
+        id: uid('ang'),
+        productId: pId,
+        productName: shortTopic(pName),
+        isComparison: false,
+        category: 'Mitos vs Fakta',
+        title: `Mitos populer soal ${topicShort} yang ternyata keliru`,
+        summary: `Patahkan anggapan umum di pasar dengan penjelasan sederhana agar ${aud} melihat solusi dari sudut baru.`,
+        psychology: 'Pattern interrupt — memicu rasa penasaran dan diskusi di kolom komentar.',
+        retentionTarget: 'Tinggi (komentar)'
+      },
+      {
+        id: uid('ang'),
+        productId: pId,
+        productName: shortTopic(pName),
+        isComparison: false,
+        category: 'Quick Win / Langkah Praktis',
+        title: `Cara lebih cepat supaya ${goal}`,
+        summary: `Berikan 3 langkah ringkas yang bisa langsung dipraktikkan hari ini tanpa ribet.`,
+        psychology: 'Utility tinggi — mendorong penonton klik Save & Share.',
+        retentionTarget: 'Sangat baik (saves)'
+      },
+      {
+        id: uid('ang'),
+        productId: pId,
+        productName: shortTopic(pName),
+        isComparison: false,
+        category: 'Cerita / POV',
+        title: `Cerita jujur: titik balik dari “${pain}”`,
+        summary: `Mulai dari pengalaman nyata atau POV ${aud}, lalu tunjukkan perubahan sebelum dan sesudah menggunakan pendekatan baru.`,
+        psychology: 'Koneksi emosional & kepercayaan lebih tinggi dari hard-selling.',
+        retentionTarget: 'Tinggi (watch time penuh)'
+      },
+      {
+        id: uid('ang'),
+        productId: pId,
+        productName: shortTopic(pName),
+        isComparison: false,
+        category: 'Perbandingan / Bukti',
+        title: `Beda hasil cara lama vs strategi ${topicShort}`,
+        summary: `Bandingkan biaya, waktu, atau efek samping secara berdampingan supaya penonton mudah mengambil keputusan.`,
+        psychology: 'Kejelasan kognitif — mempercepat pemahaman nilai produk.',
+        retentionTarget: 'Baik (konversi)'
+      }
+    ];
+  }
+
+  function scoreHookHeuristic(text, patternId) {
+    let score = 72;
+    const wc = text.trim().split(/\s+/).length;
+    if (wc >= 9 && wc <= 20) score += 10;
+    else if (wc <= 24) score += 5;
+    if (/\d/.test(text)) score += 6;
+    if (/jangan|berhenti|ternyata|rahasia|salah|jujur|bukan/i.test(text)) score += 6;
+    if (patternId === 'contrarian' || patternId === 'warning') score += 3;
+    return Math.min(96, Math.max(68, score));
+  }
+
+  function generateHooksForAngle(brief, angle, patternIds) {
+    const t = shortTopic(brief.topic);
+    const pain = (brief.pain || 'masalah ini').toLowerCase();
+    const goal = (brief.goal || 'hasil maksimal').toLowerCase();
+    const angleTitle = angle ? angle.title : t;
+
+    const templates = {
+      curiosity: [
+        `Ada 1 detail kecil soal ${t} yang jarang dibahas — padahal ini alasan kenapa ${pain}.`,
+        `Kalau kamu tahu rahasia di balik "${angleTitle}" ini dari dulu, hasilnya pasti beda banget.`
+      ],
+      contrarian: [
+        `Jujur, solusi populer untuk ${pain} seringkali malah bikin keadaan makin parah. Ini faktanya.`,
+        `Stop percaya mitos soal ${t}. Yang bikin ${goal} itu sebenarnya hal kebalikannya.`
+      ],
+      pain: [
+        `Capek karena ${pain}? Coba ganti 1 langkah ini saat memilih ${t}.`,
+        `Buat kamu yang merasa ${pain}, dengerin ini 30 detik sebelum ambil keputusan berikutnya.`
+      ],
+      number: [
+        `3 alasan nyata kenapa ${t} bisa bantu kamu ${goal} tanpa buang waktu dan biaya.`,
+        `Cuma butuh 1 perubahan kecil dari cara lama ke ${t} — lihat bedanya dalam 7 hari.`
+      ],
+      pov: [
+        `POV: baru sadar selama ini aku salah paham soal ${t}, dan ternyata itu penyebab ${pain}.`,
+        `Dulu aku juga skeptis soal ${t}, sampai akhirnya kejadian ini bikin aku berubah pikiran.`
+      ],
+      warning: [
+        `Jangan buru-buru pilih ${t} sebelum kamu cek 2 hal penting ini dulu.`,
+        `Berhenti lakukan kebiasaan ini kalau kamu nggak mau terus terjebak di masalah: ${pain}.`
+      ]
+    };
+
+    const result = [];
+    patternIds.forEach(pid => {
+      const pMeta = HOOK_PATTERNS.find(x => x.id === pid);
+      const list = templates[pid] || [];
+      list.forEach((text, idx) => {
+        result.push({
+          id: uid('hk'),
+          patternId: pid,
+          patternName: pMeta.name,
+          color: pMeta.color,
+          text,
+          visual: pMeta.visual,
+          score: scoreHookHeuristic(text, pid) + (idx === 0 ? 1 : 0),
+          angleTitle,
+          productName: angle && angle.productName ? angle.productName : shortTopic(brief.topic)
+        });
+      });
+    });
+
+    return result.sort((a, b) => b.score - a.score);
+  }
+
+  function buildScriptFromHook(hook, brief, duration = 45, ctaType = 'Komen Keyword') {
+    const t = shortTopic(brief.topic);
+    const pain = brief.pain || 'masalah utama audiens';
+    const goal = brief.goal || 'hasil yang diinginkan';
+
+    const ctaMap = {
+      'Komen Keyword': `Komen "MAU" nanti aku kirim rincian panduan & rekomendasi ${t} lengkapnya!`,
+      'Save & Share': `Save video ini biar nggak lupa pas butuh, dan kirim ke temanmu yang lagi ngalamin hal sama.`,
+      'Follow Part 2': `Follow dulu karena di Part 2 aku bakal bahas contoh langsung & trik lanjutan soal ${t}.`,
+      'Link di Bio': `Kalau mau langsung coba tanpa ribet, detail lengkapnya sudah aku taruh di link bio.`
+    };
+
+    const beats = duration === 30 ? [
+      { time: '3–14 dtk', role: 'Inti Masalah', spoken: `Banyak yang masih mengulang "${pain}", padahal akar masalahnya ada di langkah awal yang sering dilewatkan.`, visual: 'Cut cepat B-roll masalah + teks 3 kata kunci' },
+      { time: '14–24 dtk', role: 'Solusi Cepat', spoken: `Dengan pendekatan ${t}, kamu bisa langsung fokus ke hal penting biar ${goal}.`, visual: 'Demo / contoh hasil nyata di layar' }
+    ] : duration === 60 ? [
+      { time: '3–16 dtk', role: 'Relate & Validasi', spoken: `Kenapa ini penting? Karena ketika ${pain}, kita biasanya cuma tambal sulam gejala luarnya aja.`, visual: 'Talking head natural + teks penekanan' },
+      { time: '16–34 dtk', role: 'Langkah 1 & 2', spoken: `Pertama, evaluasi kebiasaan lama yang bikin boros waktu. Kedua, mulai terapkan prinsip ${t} secara konsisten.`, visual: 'Tampilkan daftar poin 1–2 di samping layar' },
+      { time: '34–50 dtk', role: 'Bukti & Transformasi', spoken: `Begitu 2 hal itu jalan, target supaya ${goal} jauh lebih realistis dan terasa bedanya.`, visual: 'Perbandingan sebelum vs sesudah (split screen)' }
+    ] : [
+      { time: '3–15 dtk', role: 'Validasi Masalah', spoken: `Masalahnya bukan kamu kurang usaha. Banyak orang terjebak di "${pain}" karena pakai cara yang sama terus.`, visual: 'Talking head + teks highlight' },
+      { time: '15–30 dtk', role: 'Solusi / Insight', spoken: `Kuncinya ada di ${t}: fokus pada hal yang benar-benar memberi dampak langsung supaya ${goal}.`, visual: 'B-roll proses / visualisasi poin utama' },
+      { time: '30–39 dtk', role: 'Penegasan', spoken: `Sekali kamu ubah pola ini, kamu nggak perlu buang tenaga buat hal yang nggak efektif lagi.`, visual: 'Ekspresi yakin + shot penutup bersih' }
+    ];
+
+    return {
+      title: hook.text.slice(0, 52) + (hook.text.length > 52 ? '…' : ''),
+      hookText: hook.text,
+      hookPattern: hook.patternName,
+      hookVisual: hook.visual,
+      duration,
+      ctaType,
+      ctaText: ctaMap[ctaType] || ctaMap['Komen Keyword'],
+      beats
+    };
+  }
+
+  // =========================================================================
+  // 3. UI RENDERERS
+  // =========================================================================
+
+  const TAB_META = {
+    research: ['1. Riset & Pemetaan Angle', 'Ubah topik, produk, atau masalah audiens menjadi sudut pandang video pendek'],
+    hooks: ['2. Mesin Hook (3 Detik Pertama)', 'Hasilkan variasi hook berbahasa Indonesia dengan estimasi potensi retensi'],
+    script: ['3. Script Studio (TikTok / Reels / Shorts)', 'Struktur skrip retensi 30, 45, atau 60 detik lengkap dengan arahan visual'],
+    library: ['4. Bank Konten & Evaluasi', 'Kelola ide, draf, status syuting, dan catat performa hook terbaik'],
+    blueprint: ['Prompt API & Peta Menuju SaaS', 'Cara menghubungkan MVP ini ke LLM API / n8n dan arsitektur CCE multi-tenant']
+  };
+
+  function updateShellChrome() {
+    const w = ws();
+    const sel = document.getElementById('workspace-select');
+    sel.innerHTML = state.workspaces.map(item =>
+      `<option value="${item.id}" ${item.id === w.id ? 'selected' : ''}>${esc(item.name)}</option>`
+    ).join('');
+
+    document.getElementById('badge-hooks').textContent = w.hooks.length;
+    document.getElementById('badge-library').textContent = w.library.length;
+
+    const [t, s] = TAB_META[state.tab] || TAB_META.research;
+    document.getElementById('header-title').textContent = t;
+    document.getElementById('header-subtitle').textContent = s;
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    document.querySelectorAll('.step-pill').forEach(b => {
+      const active = b.dataset.tabPill === state.tab;
+      b.classList.toggle('active', active);
+      b.classList.toggle('text-slate-500', !active);
+      b.classList.toggle('dark:text-slate-400', !active);
+    });
+  }
+
+  function render() {
+    updateShellChrome();
+    const area = document.getElementById('main-area');
+    if (state.tab === 'research') area.innerHTML = viewResearch();
+    else if (state.tab === 'hooks') area.innerHTML = viewHooks();
+    else if (state.tab === 'script') area.innerHTML = viewScript();
+    else if (state.tab === 'library') area.innerHTML = viewLibrary();
+    else if (state.tab === 'blueprint') area.innerHTML = viewBlueprint();
+
+    if (window.lucide) lucide.createIcons();
+    bindEvents();
+  }
+
+  function viewResearch() {
+    const w = ws();
+    const b = w.brief;
+    const products = w.products || [];
+    const selectedProducts = products.filter(p => p.selected);
+    const mode = state.inputMode || 'form';
+    const filter = state.angleFilter || 'ALL';
+    const uniqueProducts = [...new Set(w.angles.map(a => a.productName).filter(Boolean))];
+    const visibleAngles = filter === 'ALL' ? w.angles : w.angles.filter(a => a.productName === filter);
+
+    return `
+      <div class="mx-auto max-w-6xl space-y-6">
+        <!-- Quick Presets -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Isi cepat form:</span>
+          ${PRESETS.map((p, i) => `
+            <button data-preset="${i}" class="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">${esc(p.label)}</button>
+          `).join('')}
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-12">
+          <!-- Left Column: Multi-Product Input + Catalog -->
+          <div class="space-y-4 lg:col-span-5">
+            <!-- Input Mode Card -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div class="mb-4 flex rounded-xl bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
+                <button data-input-mode="form" class="flex-1 rounded-lg px-3 py-1.5 transition ${mode === 'form' ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-300' : 'text-slate-500'}">+ Tambah Produk</button>
+                <button data-input-mode="bulk" class="flex-1 rounded-lg px-3 py-1.5 transition ${mode === 'bulk' ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-300' : 'text-slate-500'}">Paste / Impor CSV</button>
+              </div>
+
+              ${mode === 'form' ? `
+                <form id="research-form" class="space-y-3 text-xs">
+                  <div>
+                    <label class="mb-1 block font-semibold">Nama Produk / Topik</label>
+                    <input id="f-topic" type="text" required value="${esc(b.topic)}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800" />
+                  </div>
+                  <div>
+                    <label class="mb-1 block font-semibold">Target Audiens</label>
+                    <input id="f-audience" type="text" required value="${esc(b.audience)}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800" />
+                  </div>
+                  <div>
+                    <label class="mb-1 block font-semibold">Masalah Utama (Pain Point)</label>
+                    <textarea id="f-pain" rows="2" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800">${esc(b.pain)}</textarea>
+                  </div>
+                  <div>
+                    <label class="mb-1 block font-semibold">Hasil yang Diinginkan (Goal)</label>
+                    <textarea id="f-goal" rows="2" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800">${esc(b.goal)}</textarea>
+                  </div>
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label class="mb-1 block font-semibold">Platform</label>
+                      <select id="f-platform" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                        ${['TikTok & Reels', 'TikTok & Shorts', 'Reels & Shorts', 'TikTok, Reels & Shorts'].map(pl => `<option ${b.platform === pl ? 'selected' : ''}>${pl}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="mb-1 block font-semibold">Tone</label>
+                      <select id="f-tone" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                        ${['Santai & Relatable', 'Tegas & Berani', 'Edukatif & Praktis', 'Storytelling'].map(tn => `<option ${b.tone === tn ? 'selected' : ''}>${tn}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <i data-lucide="plus-circle" class="h-4 w-4"></i> Simpan ke Katalog Produk
+                  </button>
+                </form>
+              ` : `
+                <div class="space-y-3 text-xs">
+                  <p class="leading-relaxed text-slate-600 dark:text-slate-300">
+                    Tempel beberapa produk sekaligus (<strong>1 baris = 1 produk</strong>). Format dipisah <code>|</code> atau koma CSV:
+                    <br /><code class="text-[10px] text-indigo-600 dark:text-indigo-400">Nama Produk | Audiens | Pain Point | Goal</code>
+                  </p>
+                  <textarea id="bulk-input" rows="5" placeholder="Teh Lemon Madu | Pekerja kantoran | Haus & bosan air putih | Segar rendah gula&#10;Cold Brew Botol | Komuter pagi | Tidak sempat antre kopi | Kopi praktis tinggal minum" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] outline-none focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800"></textarea>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <i data-lucide="upload" class="h-3.5 w-3.5"></i> Pilih File .CSV
+                      <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
+                    </label>
+                    <button id="import-bulk-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 font-bold text-white hover:bg-indigo-700">
+                      <i data-lucide="list-plus" class="h-3.5 w-3.5"></i> Tambah Semua Baris
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <!-- Katalog Produk Aktif -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold">Katalog Produk (${products.length})</h2>
+                <button id="toggle-all-prod" class="text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                  ${selectedProducts.length === products.length && products.length > 0 ? 'Batal Semua' : 'Pilih Semua'}
+                </button>
+              </div>
+
+              ${products.length === 0 ? `
+                <div class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500 dark:bg-slate-800/40">Belum ada produk. Tambahkan dari form atau impor CSV di atas.</div>
+              ` : `
+                <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  ${products.map(p => `
+                    <div class="flex items-start gap-2.5 rounded-xl border p-2.5 text-xs transition ${p.selected ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-800 dark:bg-indigo-950/30' : 'border-slate-100 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/40'}">
+                      <input type="checkbox" data-prod-check="${p.id}" ${p.selected ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded text-indigo-600" />
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate font-bold">${esc(p.name)}</div>
+                        <div class="mt-0.5 truncate text-[10px] text-slate-500 dark:text-slate-400">${esc(p.audience || 'Audiens umum')} • ${esc(p.platform || 'TikTok & Reels')}</div>
+                      </div>
+                      <button data-prod-del="${p.id}" class="shrink-0 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40" title="Hapus produk">
+                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+
+              <label class="mt-3 flex cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-medium text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+                <input id="toggle-comparison" type="checkbox" ${state.includeComparison ? 'checked' : ''} class="h-3.5 w-3.5 rounded text-violet-600" />
+                <span>Sertakan <strong>angle perbandingan & bundling</strong> (min. 2 produk)</span>
+              </label>
+
+              <button id="run-batch-btn" ${selectedProducts.length === 0 ? 'disabled' : ''} class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <i data-lucide="sparkles" class="h-4 w-4"></i> Jalankan Batch Riset (${selectedProducts.length} Produk Terpilih)
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Generated Angles -->
+          <div class="space-y-4 lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">Hasil Pemetaan Sudut Pandang (${visibleAngles.length})</h2>
+              ${w.angles.length ? `<span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Siap dibuat Hook</span>` : ''}
+            </div>
+
+            ${uniqueProducts.length > 1 ? `
+              <div class="flex flex-wrap gap-1.5">
+                <button data-angle-filter="ALL" class="rounded-full px-3 py-1 text-[11px] font-semibold transition ${filter === 'ALL' ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}">Semua (${w.angles.length})</button>
+                ${uniqueProducts.map(pn => `
+                  <button data-angle-filter="${esc(pn)}" class="rounded-full px-3 py-1 text-[11px] font-semibold transition ${filter === pn ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}">${esc(pn)}</button>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${visibleAngles.length === 0 ? `
+              <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center dark:border-slate-700 dark:bg-slate-900/40">
+                <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                  <i data-lucide="compass" class="h-6 w-6"></i>
+                </div>
+                <p class="text-sm font-bold">Belum ada angle riset di workspace ini</p>
+                <p class="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">Centang produk di <strong>Katalog Produk</strong> lalu klik <strong>Jalankan Batch Riset</strong> untuk memetakan angle tiap produk sekaligus komparasinya.</p>
+              </div>
+            ` : `
+              <div class="space-y-3">
+                ${visibleAngles.map(a => `
+                  <div class="rounded-2xl border ${a.isComparison ? 'border-violet-300 bg-violet-50/40 dark:border-violet-800 dark:bg-violet-950/20' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'} p-4 shadow-sm transition hover:border-indigo-300">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="rounded-full ${a.isComparison ? 'bg-violet-600 text-white' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'} px-2.5 py-0.5 text-[10px] font-bold">${esc(a.category)}</span>
+                        ${a.productName ? `<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">${esc(a.productName)}</span>` : ''}
+                      </div>
+                      <span class="text-[10px] font-semibold text-slate-500">Retensi: ${esc(a.retentionTarget)}</span>
+                    </div>
+                    <h3 class="mt-2 text-sm font-bold leading-snug">${esc(a.title)}</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">${esc(a.summary)}</p>
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                      <span class="text-[11px] text-slate-500 dark:text-slate-400"><strong>Psikologi:</strong> ${esc(a.psychology)}</span>
+                      <button data-use-angle="${a.id}" class="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700">
+                        Buat Variasi Hook <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function viewHooks() {
+    const w = ws();
+    const angle = w.angles.find(a => a.id === w.selectedAngleId) || w.angles[0] || null;
+    const colorMap = {
+      indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
+      rose: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+      amber: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+      emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+      violet: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+      orange: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300'
+    };
+
+    return `
+      <div class="mx-auto max-w-6xl space-y-6">
+        <!-- Control Panel -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div class="min-w-0 flex-1 space-y-3">
+              <div>
+                <label class="mb-1 block text-xs font-bold">Angle Acuan</label>
+                <select id="hook-angle-select" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-slate-800">
+                  ${w.angles.length === 0
+                    ? `<option value="">Gunakan topik langsung: ${esc(shortTopic(w.brief.topic))}</option>`
+                    : w.angles.map(a => `<option value="${a.id}" ${angle && angle.id === a.id ? 'selected' : ''}>[${esc(a.category)}] ${esc(a.title)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <div class="mb-1.5 text-xs font-bold">Pilih Pola Hook yang Diinginkan</div>
+                <div class="flex flex-wrap gap-2">
+                  ${HOOK_PATTERNS.map(p => {
+                    const checked = w.selectedPatterns.includes(p.id);
+                    return `
+                      <label class="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${checked ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'}">
+                        <input type="checkbox" data-pattern="${p.id}" ${checked ? 'checked' : ''} class="h-3.5 w-3.5 rounded text-indigo-600" />
+                        ${esc(p.name)}
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <button id="gen-hooks-btn" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-violet-700">
+              <i data-lucide="wand-2" class="h-4 w-4"></i> Generate Hook
+            </button>
+          </div>
+        </div>
+
+        <!-- Hook Cards -->
+        ${w.hooks.length === 0 ? `
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center dark:border-slate-700 dark:bg-slate-900/40">
+            <p class="text-sm font-bold">Belum ada variasi hook</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Pilih pola hook di atas lalu klik <strong>Generate Hook</strong> untuk membuat hingga 12 kalimat pembuka 3 detik pertama.</p>
+          </div>
+        ` : `
+          <div class="grid gap-4 md:grid-cols-2">
+            ${w.hooks.map(h => `
+              <div class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-violet-300 dark:border-slate-800 dark:bg-slate-900">
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5"><span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold ${colorMap[h.color] || colorMap.indigo}">${esc(h.patternName)}</span>${h.productName ? `<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">${esc(h.productName)}</span>` : ''}</div>
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" title="Estimasi heuristik berdasarkan panjang & kata pemicu">Skor ~${h.score}/100</span>
+                  </div>
+                  <p class="mt-3 text-sm font-semibold leading-relaxed text-slate-900 dark:text-white">“${esc(h.text)}”</p>
+                  <div class="mt-2.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                    <strong>Visual 3 dtk:</strong> ${esc(h.visual)}
+                  </div>
+                </div>
+                <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <button data-copy-hook="${h.id}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                    <i data-lucide="copy" class="h-3 w-3"></i> Salin
+                  </button>
+                  <button data-save-hook="${h.id}" class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                    <i data-lucide="bookmark" class="h-3 w-3"></i> Simpan
+                  </button>
+                  <button data-to-script="${h.id}" class="ml-auto inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700">
+                    Jadikan Skrip <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function viewScript() {
+    const w = ws();
+    const sc = w.currentScript;
+    if (!sc) {
+      return `
+        <div class="mx-auto max-w-2xl rounded-2xl border border-dashed border-slate-300 bg-white/60 p-12 text-center dark:border-slate-700 dark:bg-slate-900/40">
+          <p class="text-sm font-bold">Belum ada skrip yang aktif</p>
+          <p class="mt-1 text-xs text-slate-500">Pilih salah satu hook dari tab <strong>Mesin Hook</strong> lalu klik <strong>Jadikan Skrip</strong>.</p>
+          <button data-go-hooks="1" class="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-700">Buka Mesin Hook</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="mx-auto max-w-5xl space-y-5">
+        <!-- Studio Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <div>
+              <span class="mr-1.5 font-semibold text-slate-500">Durasi:</span>
+              <select id="sc-duration" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold dark:border-slate-700 dark:bg-slate-800">
+                ${[30, 45, 60].map(d => `<option value="${d}" ${sc.duration === d ? 'selected' : ''}>${d} detik</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <span class="mr-1.5 font-semibold text-slate-500">Tipe CTA:</span>
+              <select id="sc-cta-type" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold dark:border-slate-700 dark:bg-slate-800">
+                ${['Komen Keyword', 'Save & Share', 'Follow Part 2', 'Link di Bio'].map(c => `<option ${sc.ctaType === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="copy-tele-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i> Salin Naskah
+            </button>
+            <button id="dl-script-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i> Unduh .txt
+            </button>
+            <button id="save-script-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">
+              <i data-lucide="save" class="h-3.5 w-3.5"></i> Simpan ke Bank Konten
+            </button>
+          </div>
+        </div>
+
+        <!-- Editable Script Canvas -->
+        <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400">Judul Internal</label>
+            <input id="sc-title" type="text" value="${esc(sc.title)}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+
+          <!-- HOOK BLOCK -->
+          <div class="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/70 dark:bg-violet-950/25">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-bold text-white">0–3 DTK • HOOK</span>
+              <span class="text-[11px] font-semibold text-violet-700 dark:text-violet-300">Pola: ${esc(sc.hookPattern)}</span>
+            </div>
+            <textarea id="sc-hook-text" rows="2" class="w-full rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold dark:border-violet-800 dark:bg-slate-900">${esc(sc.hookText)}</textarea>
+            <p class="mt-2 text-[11px] text-violet-800 dark:text-violet-200"><strong>Arahan Visual:</strong> ${esc(sc.hookVisual)}</p>
+          </div>
+
+          <!-- BODY BEATS -->
+          <div class="space-y-3">
+            ${sc.beats.map((bt, idx) => `
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <div class="mb-2 flex items-center gap-2">
+                  <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-white dark:bg-slate-700">${esc(bt.time)}</span>
+                  <span class="text-xs font-bold text-slate-700 dark:text-slate-200">${esc(bt.role)}</span>
+                </div>
+                <textarea data-beat-spoken="${idx}" rows="2" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed dark:border-slate-700 dark:bg-slate-900">${esc(bt.spoken)}</textarea>
+                <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400"><strong>B-roll / Shot:</strong> ${esc(bt.visual)}</p>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- CTA BLOCK -->
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/70 dark:bg-emerald-950/25">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">PENUTUP • CTA</span>
+              <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">${esc(sc.ctaType)}</span>
+            </div>
+            <textarea id="sc-cta-text" rows="2" class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold dark:border-emerald-800 dark:bg-slate-900">${esc(sc.ctaText)}</textarea>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function viewLibrary() {
+    const w = ws();
+    const statuses = ['ALL', 'Ide', 'Draf', 'Siap Syuting', 'Tayang'];
+    const items = state.libFilter === 'ALL' ? w.library : w.library.filter(x => x.status === state.libFilter);
+
+    const counts = {};
+    w.library.forEach(x => { counts[x.pattern] = (counts[x.pattern] || 0) + 1; });
+    const topPatterns = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+    return `
+      <div class="mx-auto max-w-6xl space-y-6">
+        <!-- Summary -->
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="text-xs text-slate-500">Total Tersimpan</div>
+            <div class="mt-1 text-2xl font-bold">${w.library.length} item</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="text-xs text-slate-500">Siap Syuting / Tayang</div>
+            <div class="mt-1 text-2xl font-bold text-emerald-600">${w.library.filter(x => x.status === 'Siap Syuting' || x.status === 'Tayang').length}</div>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="text-xs text-slate-500">Pola Hook Paling Dipakai</div>
+            <div class="mt-1 truncate text-base font-bold text-indigo-600 dark:text-indigo-400">${topPatterns.length ? esc(topPatterns[0][0]) : 'Belum ada'}</div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap gap-2">
+          ${statuses.map(st => `
+            <button data-lib-filter="${st}" class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${state.libFilter === st ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}">${st === 'ALL' ? 'Semua' : st}</button>
+          `).join('')}
+        </div>
+
+        <!-- Library List -->
+        <div class="space-y-3">
+          ${items.length === 0 ? `
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/40">Tidak ada konten pada filter ini.</div>
+          ` : items.map(it => `
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+                    <span class="rounded bg-slate-100 px-2 py-0.5 uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">${it.type}</span>
+                    <span class="rounded bg-violet-100 px-2 py-0.5 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">${esc(it.pattern)}</span>
+                    <span class="text-slate-400">${esc(it.platform || '')} • ${esc(it.updatedAt || '')}</span>
+                  </div>
+                  <h3 class="mt-1.5 text-sm font-bold">${esc(it.title)}</h3>
+                  <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">“${esc(it.hook)}”</p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                  <select data-lib-status="${it.id}" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800">
+                    ${['Ide', 'Draf', 'Siap Syuting', 'Tayang'].map(s => `<option ${it.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                  <button data-del-lib="${it.id}" class="rounded-lg border border-rose-200 p-1.5 text-rose-500 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30" title="Hapus">
+                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-2.5 text-[11px] dark:border-slate-800">
+                <label class="flex items-center gap-1.5 text-slate-500">Views:
+                  <input data-lib-views="${it.id}" type="number" min="0" value="${it.views || 0}" class="w-24 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
+                </label>
+                <label class="flex items-center gap-1.5 text-slate-500">Saves:
+                  <input data-lib-saves="${it.id}" type="number" min="0" value="${it.saves || 0}" class="w-20 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
+                </label>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function viewBlueprint() {
+    const promptTemplate = `Kamu adalah Strategis Konten Video Pendek (TikTok, Reels, Shorts) berbahasa Indonesia.
+
+INPUT:
+- Produk/Topik: {{topic}}
+- Target Audiens: {{audience}}
+- Masalah Utama: {{pain}}
+- Goal: {{goal}}
+- Tone: {{tone}}
+
+TUGAS:
+1. Buat 5 Content Angle berbeda (Kesalahan Umum, Mitos vs Fakta, Quick Win, Cerita/POV, Perbandingan).
+2. Untuk tiap angle, buat 2 variasi Hook lisan 3 detik pertama (maksimal 20 kata) + arahan visual.
+3. Ubah hook terpilih menjadi skrip video 45 detik (Hook 0-3s, Body 3-39s, CTA 39-45s).
+
+Kembalikan output dalam format JSON terstruktur.`;
+
+    return `
+      <div class="mx-auto max-w-5xl space-y-6">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="text-sm font-bold">Bagaimana Prototipe Ini Terhubung ke Produk SaaS CCE</h2>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            Saat Anda siap meluncurkan sebagai SaaS berbayar, seluruh alur di prototipe ini langsung menempel ke fondasi database yang sudah Anda miliki tanpa rombak ulang:
+          </p>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            ${[
+              ['Batch 1 (Sudah ada)', 'Workspace Switcher → tabel organizations, workspaces, RBAC & RLS'],
+              ['Batch 2 (Berikutnya)', 'Brief Produk & Audiens → tabel brands, products, audience_profiles'],
+              ['Batch 4 (AI Engine)', 'Riset → Mesin Hook → Script Studio disambung ke LLM API / n8n'],
+              ['Monetisasi SaaS', 'Kuota generate hook per workspace + riwayat performa konten']
+            ].map(([h, d]) => `
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${h}</div>
+                <p class="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">${d}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold">Template System Prompt (Siap Pakai untuk API / n8n / Make)</h3>
+              <p class="text-xs text-slate-500">Salin prompt ini saat Anda siap mengganti generator lokal dengan model AI live.</p>
+            </div>
+            <button id="copy-prompt-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i> Salin Prompt
+            </button>
+          </div>
+          <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-100">${esc(promptTemplate)}</pre>
+        </div>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 4. EVENT HANDLERS
+  // =========================================================================
+
+  function bindEvents() {
+    const w = ws();
+
+    if (state.tab === 'research') {
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[Number(btn.dataset.preset)];
+          w.brief = { ...p };
+          state.inputMode = 'form';
+          saveState();
+          toast(`Preset "${p.label}" diisi ke form`, 'info');
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-input-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.inputMode = btn.dataset.inputMode;
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById('research-form')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const item = {
+          id: uid('prod'),
+          name: document.getElementById('f-topic').value.trim(),
+          audience: document.getElementById('f-audience').value.trim(),
+          pain: document.getElementById('f-pain').value.trim(),
+          goal: document.getElementById('f-goal').value.trim(),
+          platform: document.getElementById('f-platform').value,
+          tone: document.getElementById('f-tone').value,
+          selected: true
+        };
+        w.brief = { topic: item.name, audience: item.audience, pain: item.pain, goal: item.goal, platform: item.platform, tone: item.tone };
+        w.products = w.products || [];
+        w.products.unshift(item);
+        saveState();
+        toast(`"${shortTopic(item.name)}" ditambahkan ke katalog`);
+        render();
+      });
+
+      const parseBulkLines = (rawText) => {
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let added = 0;
+        w.products = w.products || [];
+        lines.forEach(line => {
+          const sep = line.includes('|') ? '|' : (line.includes('\t') ? '\t' : ',');
+          const parts = line.split(sep).map(s => s.trim().replace(/^"|"$/g, ''));
+          if (!parts[0]) return;
+          if (/^(nama|produk|product)/i.test(parts[0]) && parts.length >= 2) return; // skip CSV header
+          w.products.push({
+            id: uid('prod'),
+            name: parts[0],
+            audience: parts[1] || 'Target audiens umum',
+            pain: parts[2] || 'Belum menemukan solusi yang paling cocok',
+            goal: parts[3] || 'Hasil lebih optimal dan hemat waktu',
+            platform: 'TikTok & Reels',
+            tone: 'Santai & Relatable',
+            selected: true
+          });
+          added++;
+        });
+        return added;
+      };
+
+      document.getElementById('import-bulk-btn')?.addEventListener('click', () => {
+        const txt = document.getElementById('bulk-input')?.value || '';
+        const count = parseBulkLines(txt);
+        if (count === 0) return toast('Masukkan minimal 1 baris produk yang valid', 'error');
+        saveState();
+        toast(`${count} produk berhasil ditambahkan ke katalog!`);
+        render();
+      });
+
+      document.getElementById('csv-file-input')?.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const count = parseBulkLines(String(reader.result || ''));
+          if (count === 0) return toast('File CSV kosong atau format tidak terbaca', 'error');
+          saveState();
+          toast(`${count} produk diimpor dari ${file.name}!`);
+          render();
+        };
+        reader.readAsText(file);
+      });
+
+      document.querySelectorAll('[data-prod-check]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const p = (w.products || []).find(x => x.id === cb.dataset.prodCheck);
+          if (p) { p.selected = cb.checked; saveState(); render(); }
+        });
+      });
+
+      document.querySelectorAll('[data-prod-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          w.products = (w.products || []).filter(x => x.id !== btn.dataset.prodDel);
+          saveState();
+          toast('Produk dihapus dari katalog', 'info');
+          render();
+        });
+      });
+
+      document.getElementById('toggle-all-prod')?.addEventListener('click', () => {
+        const list = w.products || [];
+        const allSelected = list.length > 0 && list.every(p => p.selected);
+        list.forEach(p => { p.selected = !allSelected; });
+        saveState();
+        render();
+      });
+
+      document.getElementById('toggle-comparison')?.addEventListener('change', e => {
+        state.includeComparison = e.target.checked;
+        saveState();
+      });
+
+      document.getElementById('run-batch-btn')?.addEventListener('click', () => {
+        const selected = (w.products || []).filter(p => p.selected);
+        if (selected.length === 0) return toast('Pilih minimal 1 produk', 'error');
+        let allAngles = [];
+        selected.forEach(p => {
+          const briefObj = { topic: p.name, audience: p.audience, pain: p.pain, goal: p.goal, platform: p.platform, tone: p.tone };
+          const generated = generateAnglesFromBrief(briefObj, p);
+          allAngles = allAngles.concat(selected.length > 2 ? generated.slice(0, 3) : generated);
+        });
+        if (state.includeComparison && selected.length >= 2) {
+          allAngles = generateComparisonAngles(selected).concat(allAngles);
+        }
+        w.angles = allAngles;
+        w.selectedAngleId = allAngles[0]?.id || null;
+        state.angleFilter = 'ALL';
+        saveState();
+        toast(`Batch riset selesai: ${allAngles.length} angle dari ${selected.length} produk!`);
+        render();
+      });
+
+      document.querySelectorAll('[data-angle-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.angleFilter = btn.dataset.angleFilter;
+          saveState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-use-angle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const angleId = btn.dataset.useAngle;
+          w.selectedAngleId = angleId;
+          const angle = w.angles.find(a => a.id === angleId);
+          const matchedProd = angle ? (w.products || []).find(p => p.id === angle.productId) : null;
+          const hookBrief = matchedProd
+            ? { topic: matchedProd.name, audience: matchedProd.audience, pain: matchedProd.pain, goal: matchedProd.goal, platform: matchedProd.platform, tone: matchedProd.tone }
+            : w.brief;
+          w.brief = { ...hookBrief };
+          w.hooks = generateHooksForAngle(hookBrief, angle, w.selectedPatterns);
+          state.tab = 'hooks';
+          saveState();
+          toast(`${w.hooks.length} variasi hook siap dipilih!`);
+          render();
+        });
+      });
+    }
+
+    if (state.tab === 'hooks') {
+      document.getElementById('hook-angle-select')?.addEventListener('change', e => {
+        w.selectedAngleId = e.target.value || null;
+        saveState();
+      });
+
+      document.querySelectorAll('[data-pattern]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.pattern;
+          if (cb.checked) {
+            if (!w.selectedPatterns.includes(id)) w.selectedPatterns.push(id);
+          } else {
+            w.selectedPatterns = w.selectedPatterns.filter(x => x !== id);
+          }
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById('gen-hooks-btn')?.addEventListener('click', () => {
+        if (!w.selectedPatterns.length) {
+          return toast('Pilih minimal 1 pola hook', 'error');
+        }
+        const angle = w.angles.find(a => a.id === w.selectedAngleId) || w.angles[0] || null;
+        w.hooks = generateHooksForAngle(w.brief, angle, w.selectedPatterns);
+        saveState();
+        toast(`${w.hooks.length} variasi hook baru dibuat!`);
+        render();
+      });
+
+      document.querySelectorAll('[data-copy-hook]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const h = w.hooks.find(x => x.id === btn.dataset.copyHook);
+          if (h) copyText(h.text, 'Hook disalin');
+        });
+      });
+
+      document.querySelectorAll('[data-save-hook]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const h = w.hooks.find(x => x.id === btn.dataset.saveHook);
+          if (!h) return;
+          w.library.unshift({
+            id: uid('lib'),
+            type: 'hook',
+            title: `${h.patternName} — ${h.productName || shortTopic(w.brief.topic)}`,
+            pattern: h.patternName,
+            hook: h.text,
+            status: 'Ide',
+            platform: w.brief.platform,
+            views: 0,
+            saves: 0,
+            updatedAt: 'Baru saja'
+          });
+          saveState();
+          updateShellChrome();
+          toast('Hook disimpan ke Bank Konten');
+        });
+      });
+
+      document.querySelectorAll('[data-to-script]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const h = w.hooks.find(x => x.id === btn.dataset.toScript);
+          if (!h) return;
+          w.currentScript = buildScriptFromHook(h, w.brief, 45, 'Komen Keyword');
+          state.tab = 'script';
+          saveState();
+          toast('Skrip video pendek siap diedit!');
+          render();
+        });
+      });
+    }
+
+    if (state.tab === 'script') {
+      document.querySelector('[data-go-hooks]')?.addEventListener('click', () => { state.tab = 'hooks'; render(); });
+      const sc = w.currentScript;
+      if (!sc) return;
+
+      document.getElementById('sc-duration')?.addEventListener('change', e => {
+        const dur = Number(e.target.value);
+        w.currentScript = buildScriptFromHook(
+          { text: sc.hookText, patternName: sc.hookPattern, visual: sc.hookVisual },
+          w.brief, dur, sc.ctaType
+        );
+        saveState();
+        render();
+      });
+
+      document.getElementById('sc-cta-type')?.addEventListener('change', e => {
+        const cta = e.target.value;
+        w.currentScript = buildScriptFromHook(
+          { text: sc.hookText, patternName: sc.hookPattern, visual: sc.hookVisual },
+          w.brief, sc.duration, cta
+        );
+        saveState();
+        render();
+      });
+
+      const syncFields = () => {
+        sc.title = document.getElementById('sc-title').value;
+        sc.hookText = document.getElementById('sc-hook-text').value;
+        sc.ctaText = document.getElementById('sc-cta-text').value;
+        document.querySelectorAll('[data-beat-spoken]').forEach(el => {
+          sc.beats[Number(el.dataset.beatSpoken)].spoken = el.value;
+        });
+        saveState();
+      };
+      ['sc-title', 'sc-hook-text', 'sc-cta-text'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', syncFields);
+      });
+      document.querySelectorAll('[data-beat-spoken]').forEach(el => el.addEventListener('input', syncFields));
+
+      const formatScriptTxt = () => {
+        const lines = [
+          `JUDUL: ${sc.title}`,
+          `DURASI: ${sc.duration} detik | POLA HOOK: ${sc.hookPattern}`,
+          '',
+          `[0-3 DTK - HOOK]`,
+          sc.hookText,
+          `Visual: ${sc.hookVisual}`,
+          ''
+        ];
+        sc.beats.forEach(b => {
+          lines.push(`[${b.time} - ${b.role}]`, b.spoken, `B-roll: ${b.visual}`, '');
+        });
+        lines.push(`[CTA - ${sc.ctaType}]`, sc.ctaText);
+        return lines.join('\n');
+      };
+
+      document.getElementById('copy-tele-btn')?.addEventListener('click', () => copyText(formatScriptTxt(), 'Naskah lengkap disalin'));
+      document.getElementById('dl-script-btn')?.addEventListener('click', () => {
+        const blob = new Blob([formatScriptTxt()], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'cce-script-video.txt';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+        toast('Skrip diunduh (.txt)', 'info');
+      });
+
+      document.getElementById('save-script-btn')?.addEventListener('click', () => {
+        w.library.unshift({
+          id: uid('lib'),
+          type: 'script',
+          title: sc.title || 'Skrip Video Pendek',
+          pattern: sc.hookPattern,
+          hook: sc.hookText,
+          status: 'Draf',
+          platform: w.brief.platform,
+          views: 0,
+          saves: 0,
+          updatedAt: 'Baru saja'
+        });
+        saveState();
+        updateShellChrome();
+        toast('Skrip disimpan ke Bank Konten!');
+      });
+    }
+
+    if (state.tab === 'library') {
+      document.querySelectorAll('[data-lib-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.libFilter = btn.dataset.libFilter;
+          render();
+        });
+      });
+      document.querySelectorAll('[data-lib-status]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const it = w.library.find(x => x.id === sel.dataset.libStatus);
+          if (it) { it.status = sel.value; saveState(); toast(`Status diubah: ${it.status}`, 'info'); render(); }
+        });
+      });
+      document.querySelectorAll('[data-del-lib]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          w.library = w.library.filter(x => x.id !== btn.dataset.delLib);
+          saveState();
+          toast('Item dihapus dari Bank Konten', 'info');
+          render();
+        });
+      });
+      document.querySelectorAll('[data-lib-views]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const it = w.library.find(x => x.id === inp.dataset.libViews);
+          if (it) { it.views = Number(inp.value) || 0; saveState(); }
+        });
+      });
+      document.querySelectorAll('[data-lib-saves]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const it = w.library.find(x => x.id === inp.dataset.libSaves);
+          if (it) { it.saves = Number(inp.value) || 0; saveState(); }
+        });
+      });
+    }
+
+    if (state.tab === 'blueprint') {
+      document.getElementById('copy-prompt-btn')?.addEventListener('click', () => {
+        const txt = document.querySelector('#main-area pre')?.textContent || '';
+        copyText(txt, 'System prompt disalin');
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. SHELL INIT
+  // =========================================================================
+
+  function init() {
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('mobile-overlay');
+    const closeSb = () => { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); };
+    document.getElementById('open-sidebar-btn').addEventListener('click', () => {
+      sidebar.classList.remove('-translate-x-full');
+      overlay.classList.remove('hidden');
+    });
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSb);
+    overlay.addEventListener('click', closeSb);
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => {
+      state.tab = b.dataset.tab;
+      saveState();
+      closeSb();
+      render();
+    }));
+    document.querySelectorAll('.step-pill').forEach(b => b.addEventListener('click', () => {
+      state.tab = b.dataset.tabPill;
+      saveState();
+      render();
+    }));
+
+    document.getElementById('workspace-select').addEventListener('change', e => {
+      state.activeWorkspaceId = e.target.value;
+      saveState();
+      toast(`Beralih ke ${ws().name}`, 'info');
+      render();
+    });
+
+    const modal = document.getElementById('ws-modal');
+    const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+    document.getElementById('new-ws-btn').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('new-ws-name').focus();
+    });
+    document.getElementById('close-ws-modal').addEventListener('click', closeModal);
+    document.getElementById('cancel-ws-modal').addEventListener('click', closeModal);
+    document.getElementById('ws-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('new-ws-name').value.trim();
+      const niche = document.getElementById('new-ws-niche').value.trim();
+      const id = uid('ws');
+      state.workspaces.push({
+        id, name, niche,
+        brief: { topic: niche, audience: 'Target audiens ' + name, pain: 'Belum tahu strategi konten yang efektif', goal: 'Konten lebih konsisten dan relevan', platform: 'TikTok & Reels', tone: 'Santai & Relatable' },
+        products: [{ id: uid('prod'), name: niche, audience: 'Target audiens ' + name, pain: 'Belum tahu strategi konten yang efektif', goal: 'Konten lebih konsisten dan relevan', platform: 'TikTok & Reels', tone: 'Santai & Relatable', selected: true }],
+        angles: [], hooks: [], selectedAngleId: null,
+        selectedPatterns: ['curiosity', 'contrarian', 'pain', 'number', 'pov', 'warning'],
+        currentScript: null, library: []
+      });
+      state.activeWorkspaceId = id;
+      state.tab = 'research';
+      saveState();
+      closeModal();
+      e.target.reset();
+      toast(`Workspace "${name}" dibuat!`);
+      render();
+    });
+
+    const syncThemeLabel = () => {
+      document.getElementById('theme-text').textContent = document.documentElement.classList.contains('dark') ? 'Mode Terang' : 'Mode Gelap';
+    };
+    syncThemeLabel();
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      syncThemeLabel();
+    });
+
+    render();
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
