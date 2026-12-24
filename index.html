@@ -148,6 +148,16 @@
         </div>
       </header>
 
+      <!-- API Error Banner (shown only when live Gemini API fails) -->
+      <div id="api-error-banner" class="hidden border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200 lg:px-6">
+        <div class="mx-auto flex max-w-6xl items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="font-bold">Gagal memanggil Gemini API:</strong>
+            <span id="api-error-text" class="ml-1 break-words font-mono text-[11px]"></span>
+          </div>
+          <button id="close-api-error" class="shrink-0 rounded px-2 py-0.5 text-[11px] font-bold hover:bg-rose-100 dark:hover:bg-rose-900">Tutup</button>
+        </div>
+      </div>
       <!-- Workspace Canvas -->
       <main id="main-area" class="flex-1 overflow-y-auto p-4 sm:p-6"></main>
     </div>
@@ -712,28 +722,46 @@
     return res.json();
   }
 
+  function showApiError(msg) {
+    const banner = document.getElementById('api-error-banner');
+    const txt = document.getElementById('api-error-text');
+    if (banner && txt) {
+      txt.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+    toast(`API Error: ${String(msg).slice(0, 90)}`, 'error');
+  }
+
+  function clearApiError() {
+    document.getElementById('api-error-banner')?.classList.add('hidden');
+  }
+
   async function generateAnglesSmart(selectedProducts, includeComparison) {
+    clearApiError();
     if (aiStatus.live && aiStatus.hasApiKey) {
       try {
         const data = await postJsonApi('/api/research/angles', { products: selectedProducts, includeComparison });
-        if (Array.isArray(data.angles) && data.angles.length > 0) {
-          return {
-            source: 'ai',
-            angles: data.angles.map(a => ({
-              id: uid('ang'),
-              productId: a.productId || (a.isComparison ? 'comparison' : (selectedProducts.find(p => p.name.toLowerCase().includes(String(a.productName || '').toLowerCase().slice(0, 8)))?.id || selectedProducts[0].id)),
-              productName: a.productName || (a.isComparison ? 'Perbandingan Produk' : shortTopic(selectedProducts[0].name)),
-              isComparison: Boolean(a.isComparison),
-              category: a.category || 'Angle AI',
-              title: a.title || 'Angle Konten',
-              summary: a.summary || '',
-              psychology: a.psychology || 'Relevan dengan kebutuhan audiens.',
-              retentionTarget: a.retentionTarget || 'Tinggi'
-            }))
-          };
+        if (!Array.isArray(data.angles) || data.angles.length === 0) {
+          throw new Error('Field "angles" dari Gemini kosong atau tidak sesuai format.');
         }
+        return {
+          source: 'ai',
+          error: null,
+          angles: data.angles.map(a => ({
+            id: uid('ang'),
+            productId: a.productId || (a.isComparison ? 'comparison' : (selectedProducts.find(p => p.name.toLowerCase().includes(String(a.productName || '').toLowerCase().slice(0, 8)))?.id || selectedProducts[0].id)),
+            productName: a.productName || (a.isComparison ? 'Perbandingan Produk' : shortTopic(selectedProducts[0].name)),
+            isComparison: Boolean(a.isComparison),
+            category: a.category || 'Angle AI',
+            title: a.title || 'Angle Konten',
+            summary: a.summary || '',
+            psychology: a.psychology || 'Relevan dengan kebutuhan audiens.',
+            retentionTarget: a.retentionTarget || 'Tinggi'
+          }))
+        };
       } catch (err) {
-        console.warn('Fallback angles to local:', err.message);
+        showApiError(err.message);
+        return { source: 'error', error: err.message, angles: null };
       }
     }
     let allAngles = [];
@@ -745,10 +773,11 @@
     if (includeComparison && selectedProducts.length >= 2) {
       allAngles = generateComparisonAngles(selectedProducts).concat(allAngles);
     }
-    return { source: 'local', angles: allAngles };
+    return { source: 'local', error: null, angles: allAngles };
   }
 
   async function generateHooksSmart(brief, angle, patternIds) {
+    clearApiError();
     if (aiStatus.live && aiStatus.hasApiKey) {
       try {
         const patternNames = patternIds.map(id => HOOK_PATTERNS.find(x => x.id === id)?.name || id);
@@ -757,56 +786,63 @@
           angle: angle || { title: brief.topic, category: 'Umum' },
           patterns: patternNames
         });
-        if (Array.isArray(data.hooks) && data.hooks.length > 0) {
-          return {
-            source: 'ai',
-            hooks: data.hooks.map(h => {
-              const found = HOOK_PATTERNS.find(p => p.name.toLowerCase().includes(String(h.patternName || '').toLowerCase().split(' ')[0])) || HOOK_PATTERNS[0];
-              return {
-                id: uid('hk'),
-                patternId: found.id,
-                patternName: h.patternName || found.name,
-                color: found.color,
-                text: h.text || '',
-                visual: h.visual || found.visual,
-                score: Number(h.score) || scoreHookHeuristic(h.text || '', found.id),
-                angleTitle: angle ? angle.title : shortTopic(brief.topic),
-                productName: angle && angle.productName ? angle.productName : shortTopic(brief.topic)
-              };
-            }).sort((a, b) => b.score - a.score)
-          };
+        if (!Array.isArray(data.hooks) || data.hooks.length === 0) {
+          throw new Error('Field "hooks" dari Gemini kosong atau tidak sesuai format.');
         }
+        return {
+          source: 'ai',
+          error: null,
+          hooks: data.hooks.map(h => {
+            const found = HOOK_PATTERNS.find(p => p.name.toLowerCase().includes(String(h.patternName || '').toLowerCase().split(' ')[0])) || HOOK_PATTERNS[0];
+            return {
+              id: uid('hk'),
+              patternId: found.id,
+              patternName: h.patternName || found.name,
+              color: found.color,
+              text: h.text || '',
+              visual: h.visual || found.visual,
+              score: Number(h.score) || scoreHookHeuristic(h.text || '', found.id),
+              angleTitle: angle ? angle.title : shortTopic(brief.topic),
+              productName: angle && angle.productName ? angle.productName : shortTopic(brief.topic)
+            };
+          }).sort((a, b) => b.score - a.score)
+        };
       } catch (err) {
-        console.warn('Fallback hooks to local:', err.message);
+        showApiError(err.message);
+        return { source: 'error', error: err.message, hooks: null };
       }
     }
-    return { source: 'local', hooks: generateHooksForAngle(brief, angle, patternIds) };
+    return { source: 'local', error: null, hooks: generateHooksForAngle(brief, angle, patternIds) };
   }
 
   async function buildScriptSmart(hook, brief, duration, ctaType) {
+    clearApiError();
     if (aiStatus.live && aiStatus.hasApiKey) {
       try {
         const data = await postJsonApi('/api/scripts/generate', { product: brief, hook, duration, ctaType });
-        if (data && data.hookText && Array.isArray(data.beats) && data.beats.length > 0) {
-          return {
-            source: 'ai',
-            script: {
-              title: data.title || (hook.text.slice(0, 52) + (hook.text.length > 52 ? '…' : '')),
-              hookText: data.hookText || hook.text,
-              hookPattern: hook.patternName || 'AI Hook',
-              hookVisual: data.hookVisual || hook.visual || '',
-              duration: Number(data.duration) || duration,
-              ctaType: data.ctaType || ctaType,
-              ctaText: data.ctaText || '',
-              beats: data.beats
-            }
-          };
+        if (!data || !data.hookText || !Array.isArray(data.beats) || data.beats.length === 0) {
+          throw new Error('Format skrip dari Gemini tidak lengkap (hookText/beats kosong).');
         }
+        return {
+          source: 'ai',
+          error: null,
+          script: {
+            title: data.title || (hook.text.slice(0, 52) + (hook.text.length > 52 ? '…' : '')),
+            hookText: data.hookText || hook.text,
+            hookPattern: hook.patternName || 'AI Hook',
+            hookVisual: data.hookVisual || hook.visual || '',
+            duration: Number(data.duration) || duration,
+            ctaType: data.ctaType || ctaType,
+            ctaText: data.ctaText || '',
+            beats: data.beats
+          }
+        };
       } catch (err) {
-        console.warn('Fallback script to local:', err.message);
+        showApiError(err.message);
+        return { source: 'error', error: err.message, script: null };
       }
     }
-    return { source: 'local', script: buildScriptFromHook(hook, brief, duration, ctaType) };
+    return { source: 'local', error: null, script: buildScriptFromHook(hook, brief, duration, ctaType) };
   }
 
   // =========================================================================
@@ -1469,13 +1505,14 @@ Kembalikan output dalam format JSON terstruktur.`;
         btn.disabled = true;
         btn.innerHTML = 'Memproses riset…';
         const { source, angles } = await generateAnglesSmart(selected, state.includeComparison);
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (source === 'error' || !angles) return;
         w.angles = angles;
         w.selectedAngleId = angles[0]?.id || null;
         state.angleFilter = 'ALL';
         saveState();
         toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: ${angles.length} angle dari ${selected.length} produk siap!`, source === 'ai' ? 'success' : 'info');
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
         render();
       });
 
@@ -1499,7 +1536,11 @@ Kembalikan output dalam format JSON terstruktur.`;
           w.brief = { ...hookBrief };
           btn.disabled = true;
           btn.textContent = 'Membuat hook…';
+          const origText = btn.textContent;
           const { source, hooks } = await generateHooksSmart(hookBrief, angle, w.selectedPatterns);
+          btn.disabled = false;
+          btn.textContent = origText;
+          if (source === 'error' || !hooks) return;
           w.hooks = hooks;
           state.tab = 'hooks';
           saveState();
@@ -1538,11 +1579,12 @@ Kembalikan output dalam format JSON terstruktur.`;
         btn.innerHTML = 'Membuat hook…';
         const angle = w.angles.find(a => a.id === w.selectedAngleId) || w.angles[0] || null;
         const { source, hooks } = await generateHooksSmart(w.brief, angle, w.selectedPatterns);
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (source === 'error' || !hooks) return;
         w.hooks = hooks;
         saveState();
         toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: ${hooks.length} variasi hook baru dibuat!`, source === 'ai' ? 'success' : 'info');
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
         render();
       });
 
@@ -1581,7 +1623,11 @@ Kembalikan output dalam format JSON terstruktur.`;
           if (!h) return;
           btn.disabled = true;
           btn.textContent = 'Menyusun…';
+          const origText = btn.textContent;
           const { source, script } = await buildScriptSmart(h, w.brief, 45, 'Komen Keyword');
+          btn.disabled = false;
+          btn.textContent = origText;
+          if (source === 'error' || !script) return;
           w.currentScript = script;
           state.tab = 'script';
           saveState();
@@ -1796,6 +1842,7 @@ Kembalikan output dalam format JSON terstruktur.`;
     });
 
     document.getElementById('ai-status-badge')?.addEventListener('click', () => checkAiHealth(true));
+    document.getElementById('close-api-error')?.addEventListener('click', clearApiError);
     render();
     checkAiHealth(false);
   }
