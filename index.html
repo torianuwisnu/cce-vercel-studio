@@ -44,6 +44,7 @@
       to { opacity: 1; transform: translateY(0); }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
   <div class="flex h-screen overflow-hidden">
@@ -111,7 +112,7 @@
       <!-- Footer -->
       <div class="border-t border-slate-200 p-3 dark:border-slate-800">
         <div class="mb-2.5 rounded-xl bg-slate-50 p-2.5 text-[10px] leading-relaxed text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-          <strong class="text-slate-700 dark:text-slate-200">Prototipe Interaktif:</strong> Semua proses berjalan lokal di browser (rule-based generator) tanpa perlu API key.
+          <strong class="text-slate-700 dark:text-slate-200">Hybrid AI Mode:</strong> Otomatis memakai Gemini AI live saat tersedia di <code>/api/*</code> dan mundur ke mode lokal jika offline.
         </div>
         <button id="theme-toggle" class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
           <i data-lucide="moon" class="h-3.5 w-3.5 dark:hidden"></i>
@@ -134,14 +135,34 @@
             <p id="header-subtitle" class="hidden truncate text-xs text-slate-500 dark:text-slate-400 sm:block">Ubah topik, produk, atau masalah audiens menjadi sudut pandang video pendek</p>
           </div>
         </div>
+        <div class="flex items-center gap-2">
+          <button id="ai-status-badge" title="Klik untuk cek ulang koneksi /api/health" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span id="ai-status-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <span id="ai-status-label">Mode Lokal</span>
+          </button>
+          <button id="cloud-status-btn" title="Login tim, Sinkron Cloud Supabase & Kelola Anggota" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span id="cloud-status-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <span id="cloud-status-label" class="max-w-[110px] truncate">Cloud & Tim</span>
+          </button>
         <div class="hidden items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-800 md:flex">
           <button data-tab-pill="research" class="step-pill active rounded-full px-3 py-1 transition">Riset</button>
           <button data-tab-pill="hooks" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Hook</button>
           <button data-tab-pill="script" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Skrip</button>
           <button data-tab-pill="library" class="step-pill rounded-full px-3 py-1 text-slate-500 transition dark:text-slate-400">Bank</button>
         </div>
+        </div>
       </header>
 
+      <!-- API Error Banner (shown only when live Gemini API fails) -->
+      <div id="api-error-banner" class="hidden border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200 lg:px-6">
+        <div class="mx-auto flex max-w-6xl items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="font-bold">Gagal memanggil Gemini API:</strong>
+            <span id="api-error-text" class="ml-1 break-words font-mono text-[11px]"></span>
+          </div>
+          <button id="close-api-error" class="shrink-0 rounded px-2 py-0.5 text-[11px] font-bold hover:bg-rose-100 dark:hover:bg-rose-900">Tutup</button>
+        </div>
+      </div>
       <!-- Workspace Canvas -->
       <main id="main-area" class="flex-1 overflow-y-auto p-4 sm:p-6"></main>
     </div>
@@ -634,6 +655,204 @@
       ctaText: ctaMap[ctaType] || ctaMap['Komen Keyword'],
       beats
     };
+  }
+
+  // =========================================================================
+  // 2B. LIVE GEMINI AI CONNECTOR (WITH AUTOMATIC LOCAL FALLBACK)
+  // =========================================================================
+  let aiStatus = { live: false, hasApiKey: false, model: '', checking: false };
+
+  function updateAiBadge() {
+    const dot = document.getElementById('ai-status-dot');
+    const lbl = document.getElementById('ai-status-label');
+    if (!dot || !lbl) return;
+    if (aiStatus.checking) {
+      dot.className = 'h-2 w-2 rounded-full bg-indigo-500 animate-pulse';
+      lbl.textContent = 'Cek AI...';
+    } else if (aiStatus.live && aiStatus.hasApiKey) {
+      dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+      lbl.textContent = 'Gemini AI Live';
+    } else if (aiStatus.live && !aiStatus.hasApiKey) {
+      dot.className = 'h-2 w-2 rounded-full bg-amber-500';
+      lbl.textContent = 'API Tanpa Key';
+    } else {
+      dot.className = 'h-2 w-2 rounded-full bg-slate-400';
+      lbl.textContent = 'Mode Lokal';
+    }
+  }
+
+  async function checkAiHealth(notify = false) {
+    // Skip network probe on file:// to avoid noisy console errors
+    if (location.protocol === 'file:') {
+      aiStatus = { live: false, hasApiKey: false, model: '', checking: false };
+      updateAiBadge();
+      if (notify) toast('Dibuka lokal (file://) — memakai generator lokal.', 'info');
+      return;
+    }
+    aiStatus.checking = true;
+    updateAiBadge();
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3500);
+      const res = await fetch('/api/health', { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        aiStatus = { live: Boolean(data.ok), hasApiKey: Boolean(data.hasApiKey), model: data.model || '', checking: false };
+        if (data.hasSupabase && data.supabaseUrl && data.supabaseAnonKey) {
+          initSupabaseClient(data.supabaseUrl, data.supabaseAnonKey);
+        } else {
+          updateCloudBadge();
+        }
+        if (notify) {
+          toast(aiStatus.hasApiKey ? `Gemini AI Live aktif (${aiStatus.model})` : 'Backend aktif, tapi GEMINI_API_KEY belum terbaca.', aiStatus.hasApiKey ? 'success' : 'error');
+        }
+      } else {
+        aiStatus = { live: false, hasApiKey: false, model: '', checking: false };
+        if (notify) toast('Endpoint /api/health belum tersedia — mode lokal aktif.', 'info');
+      }
+    } catch {
+      aiStatus = { live: false, hasApiKey: false, model: '', checking: false };
+      if (notify) toast('Tidak terhubung ke API — fallback ke mode lokal.', 'info');
+    }
+    updateAiBadge();
+  }
+
+  async function postJsonApi(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  function showApiError(msg) {
+    const banner = document.getElementById('api-error-banner');
+    const txt = document.getElementById('api-error-text');
+    if (banner && txt) {
+      txt.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+    toast(`API Error: ${String(msg).slice(0, 90)}`, 'error');
+  }
+
+  function clearApiError() {
+    document.getElementById('api-error-banner')?.classList.add('hidden');
+  }
+
+  async function generateAnglesSmart(selectedProducts, includeComparison) {
+    clearApiError();
+    if (aiStatus.live && aiStatus.hasApiKey) {
+      try {
+        const data = await postJsonApi('/api/research/angles', { products: selectedProducts, includeComparison });
+        if (!Array.isArray(data.angles) || data.angles.length === 0) {
+          throw new Error('Field "angles" dari Gemini kosong atau tidak sesuai format.');
+        }
+        return {
+          source: 'ai',
+          error: null,
+          angles: data.angles.map(a => ({
+            id: uid('ang'),
+            productId: a.productId || (a.isComparison ? 'comparison' : (selectedProducts.find(p => p.name.toLowerCase().includes(String(a.productName || '').toLowerCase().slice(0, 8)))?.id || selectedProducts[0].id)),
+            productName: a.productName || (a.isComparison ? 'Perbandingan Produk' : shortTopic(selectedProducts[0].name)),
+            isComparison: Boolean(a.isComparison),
+            category: a.category || 'Angle AI',
+            title: a.title || 'Angle Konten',
+            summary: a.summary || '',
+            psychology: a.psychology || 'Relevan dengan kebutuhan audiens.',
+            retentionTarget: a.retentionTarget || 'Tinggi'
+          }))
+        };
+      } catch (err) {
+        showApiError(err.message);
+        return { source: 'error', error: err.message, angles: null };
+      }
+    }
+    let allAngles = [];
+    selectedProducts.forEach(p => {
+      const briefObj = { topic: p.name, audience: p.audience, pain: p.pain, goal: p.goal, platform: p.platform, tone: p.tone };
+      const generated = generateAnglesFromBrief(briefObj, p);
+      allAngles = allAngles.concat(selectedProducts.length > 2 ? generated.slice(0, 3) : generated);
+    });
+    if (includeComparison && selectedProducts.length >= 2) {
+      allAngles = generateComparisonAngles(selectedProducts).concat(allAngles);
+    }
+    return { source: 'local', error: null, angles: allAngles };
+  }
+
+  async function generateHooksSmart(brief, angle, patternIds) {
+    clearApiError();
+    if (aiStatus.live && aiStatus.hasApiKey) {
+      try {
+        const patternNames = patternIds.map(id => HOOK_PATTERNS.find(x => x.id === id)?.name || id);
+        const data = await postJsonApi('/api/research/hooks', {
+          product: brief,
+          angle: angle || { title: brief.topic, category: 'Umum' },
+          patterns: patternNames
+        });
+        if (!Array.isArray(data.hooks) || data.hooks.length === 0) {
+          throw new Error('Field "hooks" dari Gemini kosong atau tidak sesuai format.');
+        }
+        return {
+          source: 'ai',
+          error: null,
+          hooks: data.hooks.map(h => {
+            const found = HOOK_PATTERNS.find(p => p.name.toLowerCase().includes(String(h.patternName || '').toLowerCase().split(' ')[0])) || HOOK_PATTERNS[0];
+            return {
+              id: uid('hk'),
+              patternId: found.id,
+              patternName: h.patternName || found.name,
+              color: found.color,
+              text: h.text || '',
+              visual: h.visual || found.visual,
+              score: Number(h.score) || scoreHookHeuristic(h.text || '', found.id),
+              angleTitle: angle ? angle.title : shortTopic(brief.topic),
+              productName: angle && angle.productName ? angle.productName : shortTopic(brief.topic)
+            };
+          }).sort((a, b) => b.score - a.score)
+        };
+      } catch (err) {
+        showApiError(err.message);
+        return { source: 'error', error: err.message, hooks: null };
+      }
+    }
+    return { source: 'local', error: null, hooks: generateHooksForAngle(brief, angle, patternIds) };
+  }
+
+  async function buildScriptSmart(hook, brief, duration, ctaType) {
+    clearApiError();
+    if (aiStatus.live && aiStatus.hasApiKey) {
+      try {
+        const data = await postJsonApi('/api/scripts/generate', { product: brief, hook, duration, ctaType });
+        if (!data || !data.hookText || !Array.isArray(data.beats) || data.beats.length === 0) {
+          throw new Error('Format skrip dari Gemini tidak lengkap (hookText/beats kosong).');
+        }
+        return {
+          source: 'ai',
+          error: null,
+          script: {
+            title: data.title || (hook.text.slice(0, 52) + (hook.text.length > 52 ? '…' : '')),
+            hookText: data.hookText || hook.text,
+            hookPattern: hook.patternName || 'AI Hook',
+            hookVisual: data.hookVisual || hook.visual || '',
+            duration: Number(data.duration) || duration,
+            ctaType: data.ctaType || ctaType,
+            ctaText: data.ctaText || '',
+            beats: data.beats
+          }
+        };
+      } catch (err) {
+        showApiError(err.message);
+        return { source: 'error', error: err.message, script: null };
+      }
+    }
+    return { source: 'local', error: null, script: buildScriptFromHook(hook, brief, duration, ctaType) };
   }
 
   // =========================================================================
@@ -1288,23 +1507,22 @@ Kembalikan output dalam format JSON terstruktur.`;
         saveState();
       });
 
-      document.getElementById('run-batch-btn')?.addEventListener('click', () => {
+      document.getElementById('run-batch-btn')?.addEventListener('click', async e => {
         const selected = (w.products || []).filter(p => p.selected);
         if (selected.length === 0) return toast('Pilih minimal 1 produk', 'error');
-        let allAngles = [];
-        selected.forEach(p => {
-          const briefObj = { topic: p.name, audience: p.audience, pain: p.pain, goal: p.goal, platform: p.platform, tone: p.tone };
-          const generated = generateAnglesFromBrief(briefObj, p);
-          allAngles = allAngles.concat(selected.length > 2 ? generated.slice(0, 3) : generated);
-        });
-        if (state.includeComparison && selected.length >= 2) {
-          allAngles = generateComparisonAngles(selected).concat(allAngles);
-        }
-        w.angles = allAngles;
-        w.selectedAngleId = allAngles[0]?.id || null;
+        const btn = e.currentTarget;
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Memproses riset…';
+        const { source, angles } = await generateAnglesSmart(selected, state.includeComparison);
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (source === 'error' || !angles) return;
+        w.angles = angles;
+        w.selectedAngleId = angles[0]?.id || null;
         state.angleFilter = 'ALL';
         saveState();
-        toast(`Batch riset selesai: ${allAngles.length} angle dari ${selected.length} produk!`);
+        toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: ${angles.length} angle dari ${selected.length} produk siap!`, source === 'ai' ? 'success' : 'info');
         render();
       });
 
@@ -1317,7 +1535,7 @@ Kembalikan output dalam format JSON terstruktur.`;
       });
 
       document.querySelectorAll('[data-use-angle]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const angleId = btn.dataset.useAngle;
           w.selectedAngleId = angleId;
           const angle = w.angles.find(a => a.id === angleId);
@@ -1326,10 +1544,17 @@ Kembalikan output dalam format JSON terstruktur.`;
             ? { topic: matchedProd.name, audience: matchedProd.audience, pain: matchedProd.pain, goal: matchedProd.goal, platform: matchedProd.platform, tone: matchedProd.tone }
             : w.brief;
           w.brief = { ...hookBrief };
-          w.hooks = generateHooksForAngle(hookBrief, angle, w.selectedPatterns);
+          btn.disabled = true;
+          btn.textContent = 'Membuat hook…';
+          const origText = btn.textContent;
+          const { source, hooks } = await generateHooksSmart(hookBrief, angle, w.selectedPatterns);
+          btn.disabled = false;
+          btn.textContent = origText;
+          if (source === 'error' || !hooks) return;
+          w.hooks = hooks;
           state.tab = 'hooks';
           saveState();
-          toast(`${w.hooks.length} variasi hook siap dipilih!`);
+          toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: ${hooks.length} variasi hook siap dipilih!`, source === 'ai' ? 'success' : 'info');
           render();
         });
       });
@@ -1354,14 +1579,22 @@ Kembalikan output dalam format JSON terstruktur.`;
         });
       });
 
-      document.getElementById('gen-hooks-btn')?.addEventListener('click', () => {
+      document.getElementById('gen-hooks-btn')?.addEventListener('click', async e => {
         if (!w.selectedPatterns.length) {
           return toast('Pilih minimal 1 pola hook', 'error');
         }
+        const btn = e.currentTarget;
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Membuat hook…';
         const angle = w.angles.find(a => a.id === w.selectedAngleId) || w.angles[0] || null;
-        w.hooks = generateHooksForAngle(w.brief, angle, w.selectedPatterns);
+        const { source, hooks } = await generateHooksSmart(w.brief, angle, w.selectedPatterns);
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (source === 'error' || !hooks) return;
+        w.hooks = hooks;
         saveState();
-        toast(`${w.hooks.length} variasi hook baru dibuat!`);
+        toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: ${hooks.length} variasi hook baru dibuat!`, source === 'ai' ? 'success' : 'info');
         render();
       });
 
@@ -1395,13 +1628,20 @@ Kembalikan output dalam format JSON terstruktur.`;
       });
 
       document.querySelectorAll('[data-to-script]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const h = w.hooks.find(x => x.id === btn.dataset.toScript);
           if (!h) return;
-          w.currentScript = buildScriptFromHook(h, w.brief, 45, 'Komen Keyword');
+          const origText = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = 'Menyusun…';
+          const { source, script } = await buildScriptSmart(h, w.brief, 45, 'Komen Keyword');
+          btn.disabled = false;
+          btn.textContent = origText;
+          if (source === 'error' || !script) return;
+          w.currentScript = script;
           state.tab = 'script';
           saveState();
-          toast('Skrip video pendek siap diedit!');
+          toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: Skrip siap diedit!`, source === 'ai' ? 'success' : 'info');
           render();
         });
       });
@@ -1412,23 +1652,41 @@ Kembalikan output dalam format JSON terstruktur.`;
       const sc = w.currentScript;
       if (!sc) return;
 
-      document.getElementById('sc-duration')?.addEventListener('change', e => {
+      document.getElementById('sc-duration')?.addEventListener('change', async e => {
         const dur = Number(e.target.value);
-        w.currentScript = buildScriptFromHook(
+        const sel = e.target;
+        sel.disabled = true;
+        const { source, script } = await buildScriptSmart(
           { text: sc.hookText, patternName: sc.hookPattern, visual: sc.hookVisual },
           w.brief, dur, sc.ctaType
         );
+        sel.disabled = false;
+        if (source === 'error' || !script) {
+          sel.value = String(sc.duration);
+          return;
+        }
+        w.currentScript = script;
         saveState();
+        toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: Durasi diperbarui (${dur} dtk).`, source === 'ai' ? 'success' : 'info');
         render();
       });
 
-      document.getElementById('sc-cta-type')?.addEventListener('change', e => {
+      document.getElementById('sc-cta-type')?.addEventListener('change', async e => {
         const cta = e.target.value;
-        w.currentScript = buildScriptFromHook(
+        const sel = e.target;
+        sel.disabled = true;
+        const { source, script } = await buildScriptSmart(
           { text: sc.hookText, patternName: sc.hookPattern, visual: sc.hookVisual },
           w.brief, sc.duration, cta
         );
+        sel.disabled = false;
+        if (source === 'error' || !script) {
+          sel.value = sc.ctaType;
+          return;
+        }
+        w.currentScript = script;
         saveState();
+        toast(`${source === 'ai' ? 'Gemini AI' : 'Mode Lokal'}: CTA diperbarui (${cta}).`, source === 'ai' ? 'success' : 'info');
         render();
       });
 
@@ -1611,10 +1869,594 @@ Kembalikan output dalam format JSON terstruktur.`;
       syncThemeLabel();
     });
 
+    document.getElementById('ai-status-badge')?.addEventListener('click', () => checkAiHealth(true));
+    document.getElementById('close-api-error')?.addEventListener('click', clearApiError);
     render();
+    checkAiHealth(false);
+    wireCloudEvents();
   }
 
   window.addEventListener('DOMContentLoaded', init);
-  </script>
+  
+  // =========================================================================
+  // SUPABASE AUTH, CLOUD SYNC & ADMIN TEAM MANAGEMENT
+  // =========================================================================
+  let sbClient = null;
+  let sbSession = null;
+  let sbConfigured = false;
+  let cloudActiveTab = 'sync';
+
+  function isUuid(v) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+  }
+
+  function makeUuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+
+  function updateCloudBadge() {
+    const dot = document.getElementById('cloud-status-dot');
+    const lbl = document.getElementById('cloud-status-label');
+    if (!dot || !lbl) return;
+    if (sbSession && sbSession.user) {
+      dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+      lbl.textContent = sbSession.user.email.split('@')[0];
+    } else if (sbConfigured) {
+      dot.className = 'h-2 w-2 rounded-full bg-amber-500';
+      lbl.textContent = 'Login Tim';
+    } else {
+      dot.className = 'h-2 w-2 rounded-full bg-slate-400';
+      lbl.textContent = 'Cloud & Tim';
+    }
+  }
+
+  function renderCloudModalViews() {
+    const unconf = document.getElementById('cloud-unconfigured-view');
+    const loginV = document.getElementById('cloud-login-view');
+    const authV = document.getElementById('cloud-auth-view');
+    const emailEl = document.getElementById('cloud-user-email');
+    if (!unconf || !loginV || !authV) return;
+
+    unconf.classList.add('hidden');
+    loginV.classList.add('hidden');
+    authV.classList.add('hidden');
+
+    if (!sbConfigured || !sbClient) {
+      unconf.classList.remove('hidden');
+      return;
+    }
+    if (sbSession && sbSession.user) {
+      authV.classList.remove('hidden');
+      if (emailEl) emailEl.textContent = sbSession.user.email;
+      switchCloudTab(cloudActiveTab);
+    } else {
+      loginV.classList.remove('hidden');
+    }
+  }
+
+  function switchCloudTab(tabName) {
+    cloudActiveTab = tabName;
+    document.querySelectorAll('[data-cloud-tab]').forEach(btn => {
+      const active = btn.dataset.cloudTab === tabName;
+      btn.className = active
+        ? 'border-b-2 border-indigo-600 px-3 py-2 font-bold text-indigo-600 dark:text-indigo-400'
+        : 'border-b-2 border-transparent px-3 py-2 font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400';
+    });
+    document.getElementById('cloud-panel-sync')?.classList.toggle('hidden', tabName !== 'sync');
+    document.getElementById('cloud-panel-team')?.classList.toggle('hidden', tabName !== 'team');
+    if (tabName === 'team' && sbSession) loadTeamUsers();
+  }
+
+  async function initSupabaseClient(url, anonKey) {
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') return;
+    if (sbClient) return;
+    try {
+      sbClient = window.supabase.createClient(url, anonKey);
+      sbConfigured = true;
+      const { data } = await sbClient.auth.getSession();
+      sbSession = data?.session || null;
+      sbClient.auth.onAuthStateChange((_event, session) => {
+        sbSession = session;
+        updateCloudBadge();
+        renderCloudModalViews();
+      });
+    } catch {
+      sbConfigured = false;
+    }
+    updateCloudBadge();
+  }
+
+  function openCloudModal() {
+    const m = document.getElementById('cloud-modal');
+    if (!m) return;
+    renderCloudModalViews();
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function closeCloudModal() {
+    const m = document.getElementById('cloud-modal');
+    if (!m) return;
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  function setCloudSyncStatus(msg, isError = false) {
+    const el = document.getElementById('cloud-sync-status');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = isError
+      ? 'rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+      : 'rounded-lg bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200';
+  }
+
+  async function pushWorkspaceToCloud() {
+    if (!sbClient || !sbSession) return toast('Silakan login dulu.', 'error');
+    const w = activeWs();
+    setCloudSyncStatus('Menyimpan workspace ke Supabase...');
+    try {
+      const wsUuid = isUuid(w.id) ? w.id : makeUuid();
+      const { error: wsErr } = await sbClient.from('workspaces').upsert({
+        id: wsUuid,
+        name: w.name || 'Workspace CCE',
+        niche: w.niche || '',
+        created_by: sbSession.user.id
+      }, { onConflict: 'id' });
+      if (wsErr) throw wsErr;
+      w.id = wsUuid;
+
+      // Sync products
+      const prodRows = (w.products || []).map(prod => {
+        const pid = isUuid(prod.id) ? prod.id : makeUuid();
+        prod.id = pid;
+        return {
+          id: pid,
+          workspace_id: wsUuid,
+          nama_produk: prod.name || 'Produk',
+          target_audiens: prod.audience || '',
+          pain_point: prod.pain || '',
+          goal: prod.goal || '',
+          platform: prod.platform || 'TikTok & Reels',
+          tone: prod.tone || 'Santai & Relatable'
+        };
+      });
+      if (prodRows.length > 0) {
+        const { error: pErr } = await sbClient.from('products').upsert(prodRows, { onConflict: 'id' });
+        if (pErr) throw pErr;
+      }
+
+      // Sync angles
+      const angleRows = (w.angles || []).map(a => {
+        const aid = isUuid(a.id) ? a.id : makeUuid();
+        a.id = aid;
+        return {
+          id: aid,
+          workspace_id: wsUuid,
+          product_id: isUuid(a.productId) ? a.productId : null,
+          is_comparison: Boolean(a.isComparison),
+          category: a.category || 'Angle',
+          title: a.title || '',
+          summary: a.summary || '',
+          psychology: a.psychology || '',
+          retention_target: a.retention || ''
+        };
+      });
+      if (angleRows.length > 0) {
+        const { error: aErr } = await sbClient.from('content_angles').upsert(angleRows, { onConflict: 'id' });
+        if (aErr) throw aErr;
+      }
+
+      // Sync hooks
+      const hookRows = (w.hooks || []).map(h => {
+        const hid = isUuid(h.id) ? h.id : makeUuid();
+        h.id = hid;
+        return {
+          id: hid,
+          workspace_id: wsUuid,
+          pattern_name: h.patternName || 'Hook',
+          hook_text: h.text || '',
+          visual_cue: h.visual || '',
+          score: Number(h.score) || null,
+          status: 'Ide',
+          created_by: sbSession.user.id
+        };
+      });
+      if (hookRows.length > 0) {
+        const { error: hErr } = await sbClient.from('hooks').upsert(hookRows, { onConflict: 'id' });
+        if (hErr) throw hErr;
+      }
+
+      // Sync active script
+      if (w.currentScript && w.currentScript.hookText) {
+        const sid = isUuid(w.currentScript.id) ? w.currentScript.id : makeUuid();
+        w.currentScript.id = sid;
+        const dur = [30, 45, 60].includes(Number(w.currentScript.duration)) ? Number(w.currentScript.duration) : 45;
+        const { error: sErr } = await sbClient.from('scripts').upsert({
+          id: sid,
+          workspace_id: wsUuid,
+          title: w.currentScript.title || 'Skrip Tanpa Judul',
+          duration_sec: dur,
+          hook_text: w.currentScript.hookText,
+          hook_visual: w.currentScript.hookVisual || '',
+          beats: Array.isArray(w.currentScript.beats) ? w.currentScript.beats : [],
+          cta_type: w.currentScript.ctaType || 'Komen Keyword',
+          cta_text: w.currentScript.ctaText || '',
+          status: 'Draf',
+          created_by: sbSession.user.id,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+        if (sErr) throw sErr;
+      }
+
+      saveState();
+      setCloudSyncStatus(`Berhasil disimpan: ${prodRows.length} produk, ${angleRows.length} angle, ${hookRows.length} hook.`);
+      toast('Workspace berhasil disimpan ke Supabase!', 'success');
+    } catch (err) {
+      setCloudSyncStatus(`Gagal menyimpan: ${err.message}`, true);
+      toast('Gagal simpan ke cloud', 'error');
+    }
+  }
+
+  async function pullWorkspacesFromCloud() {
+    if (!sbClient || !sbSession) return toast('Silakan login dulu.', 'error');
+    setCloudSyncStatus('Menarik data dari Supabase...');
+    try {
+      const [wsRes, pRes, aRes, hRes, sRes] = await Promise.all([
+        sbClient.from('workspaces').select('*').order('created_at', { ascending: true }),
+        sbClient.from('products').select('*').order('created_at', { ascending: true }),
+        sbClient.from('content_angles').select('*').order('created_at', { ascending: true }),
+        sbClient.from('hooks').select('*').order('created_at', { ascending: false }),
+        sbClient.from('scripts').select('*').order('updated_at', { ascending: false })
+      ]);
+      const anyErr = wsRes.error || pRes.error || aRes.error || hRes.error || sRes.error;
+      if (anyErr) throw anyErr;
+
+      const wsList = wsRes.data || [];
+      if (wsList.length === 0) {
+        setCloudSyncStatus('Cloud masih kosong. Klik "Simpan ke Cloud" untuk mengunggah workspace lokal pertama.');
+        return;
+      }
+
+      state.workspaces = wsList.map(ws => {
+        const products = (pRes.data || []).filter(p => p.workspace_id === ws.id).map(p => ({
+          id: p.id,
+          name: p.nama_produk,
+          audience: p.target_audiens || '',
+          pain: p.pain_point || '',
+          goal: p.goal || '',
+          platform: p.platform || 'TikTok & Reels',
+          tone: p.tone || 'Santai & Relatable',
+          selected: true
+        }));
+        const angles = (aRes.data || []).filter(a => a.workspace_id === ws.id).map(a => ({
+          id: a.id,
+          productId: a.product_id || null,
+          isComparison: Boolean(a.is_comparison),
+          category: a.category || 'Angle',
+          title: a.title || '',
+          summary: a.summary || '',
+          psychology: a.psychology || '',
+          retention: a.retention_target || ''
+        }));
+        const hooks = (hRes.data || []).filter(h => h.workspace_id === ws.id).map(h => ({
+          id: h.id,
+          patternName: h.pattern_name || 'Hook',
+          text: h.hook_text || '',
+          visual: h.visual_cue || '',
+          score: h.score || 80
+        }));
+        const wsScripts = (sRes.data || []).filter(s => s.workspace_id === ws.id);
+        const latest = wsScripts[0];
+        const currentScript = latest ? {
+          id: latest.id,
+          title: latest.title,
+          hookText: latest.hook_text,
+          hookPattern: 'Cloud Script',
+          hookVisual: latest.hook_visual || '',
+          duration: latest.duration_sec || 45,
+          ctaType: latest.cta_type || 'Komen Keyword',
+          ctaText: latest.cta_text || '',
+          beats: Array.isArray(latest.beats) ? latest.beats : []
+        } : null;
+
+        const firstProd = products[0];
+        return {
+          id: ws.id,
+          name: ws.name,
+          niche: ws.niche || '',
+          brief: firstProd ? {
+            topic: firstProd.name,
+            audience: firstProd.audience,
+            pain: firstProd.pain,
+            goal: firstProd.goal,
+            platform: firstProd.platform,
+            tone: firstProd.tone
+          } : { ...PRESETS[0] },
+          products,
+          angles,
+          hooks,
+          selectedAngleId: angles[0]?.id || null,
+          selectedPatterns: ['curiosity', 'contrarian', 'pain', 'number', 'pov', 'warning'],
+          currentScript,
+          library: wsScripts.map(s => ({
+            id: s.id,
+            type: 'script',
+            title: s.title,
+            pattern: s.cta_type || 'Skrip Cloud',
+            hook: s.hook_text,
+            status: s.status || 'Draf',
+            platform: 'TikTok & Reels',
+            views: s.views || 0,
+            saves: s.saves || 0,
+            updatedAt: (s.updated_at || '').slice(0, 10) || 'Cloud'
+          }))
+        };
+      });
+
+      state.activeWorkspaceId = state.workspaces[0].id;
+      saveState();
+      render();
+      setCloudSyncStatus(`Berhasil menarik ${state.workspaces.length} workspace dari cloud.`);
+      toast('Data berhasil ditarik dari Supabase!', 'success');
+    } catch (err) {
+      setCloudSyncStatus(`Gagal menarik data: ${err.message}`, true);
+      toast('Gagal tarik data dari cloud', 'error');
+    }
+  }
+
+  function showTeamFeedback(msg, isError = false) {
+    const el = document.getElementById('team-feedback');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = isError
+      ? 'rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+      : 'rounded-lg bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200';
+  }
+
+  async function loadTeamUsers() {
+    const listEl = document.getElementById('team-users-list');
+    if (!listEl || !sbSession) return;
+    listEl.innerHTML = '<p class="rounded-lg bg-slate-50 p-2.5 text-slate-500 dark:bg-slate-800">Memuat daftar anggota...</p>';
+    try {
+      const res = await fetch('/api/admin/invite-user', {
+        headers: { Authorization: `Bearer ${sbSession.access_token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+      const users = data.users || [];
+      if (users.length === 0) {
+        listEl.innerHTML = '<p class="rounded-lg bg-slate-50 p-2.5 text-slate-500 dark:bg-slate-800">Belum ada anggota terdaftar.</p>';
+        return;
+      }
+      listEl.innerHTML = users.map(u => `
+        <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+          <div class="min-w-0">
+            <p class="truncate font-semibold text-slate-800 dark:text-slate-100">${esc(u.email)}</p>
+            <p class="text-[10px] text-slate-500">${u.confirmed ? 'Aktif' : 'Menunggu konfirmasi email'}</p>
+          </div>
+          <span class="h-2 w-2 shrink-0 rounded-full ${u.confirmed ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+        </div>
+      `).join('');
+    } catch (err) {
+      listEl.innerHTML = `<div class="rounded-lg bg-amber-50 p-2.5 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">${esc(err.message)}</div>`;
+    }
+  }
+
+  function wireCloudEvents() {
+    document.getElementById('cloud-status-btn')?.addEventListener('click', openCloudModal);
+    document.getElementById('close-cloud-modal')?.addEventListener('click', closeCloudModal);
+    document.getElementById('cloud-modal')?.addEventListener('click', e => {
+      if (e.target.id === 'cloud-modal') closeCloudModal();
+    });
+
+    document.querySelectorAll('[data-cloud-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchCloudTab(btn.dataset.cloudTab));
+    });
+
+    document.getElementById('cloud-login-view')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!sbClient) return;
+      const email = document.getElementById('cloud-login-email').value.trim();
+      const password = document.getElementById('cloud-login-password').value;
+      const errEl = document.getElementById('cloud-login-error');
+      const submitBtn = document.getElementById('cloud-login-submit');
+      errEl.classList.add('hidden');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Memverifikasi...';
+      try {
+        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        sbSession = data.session;
+        updateCloudBadge();
+        renderCloudModalViews();
+        toast(`Selamat datang, ${email}!`, 'success');
+      } catch (err) {
+        errEl.textContent = err.message || 'Gagal login. Periksa email dan password.';
+        errEl.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Masuk ke Cloud Studio';
+      }
+    });
+
+    document.getElementById('cloud-logout-btn')?.addEventListener('click', async () => {
+      if (!sbClient) return;
+      await sbClient.auth.signOut();
+      sbSession = null;
+      updateCloudBadge();
+      renderCloudModalViews();
+      toast('Kamu sudah keluar dari Cloud Studio.', 'info');
+    });
+
+    document.getElementById('cloud-push-btn')?.addEventListener('click', pushWorkspaceToCloud);
+    document.getElementById('cloud-pull-btn')?.addEventListener('click', pullWorkspacesFromCloud);
+    document.getElementById('team-refresh-btn')?.addEventListener('click', loadTeamUsers);
+
+    document.querySelectorAll('input[name="team-mode"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        const isCreate = document.querySelector('input[name="team-mode"]:checked')?.value === 'create';
+        document.getElementById('team-password-input')?.classList.toggle('hidden', !isCreate);
+        const btn = document.getElementById('team-submit-btn');
+        if (btn) btn.textContent = isCreate ? 'Tambah Anggota' : 'Kirim Undangan Email';
+      });
+    });
+
+    document.getElementById('cloud-add-user-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!sbSession) return;
+      const email = document.getElementById('team-email-input').value.trim();
+      const mode = document.querySelector('input[name="team-mode"]:checked')?.value || 'create';
+      const password = document.getElementById('team-password-input').value.trim();
+      const btn = document.getElementById('team-submit-btn');
+      const copyBox = document.getElementById('team-copy-box');
+      copyBox?.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+      try {
+        const res = await fetch('/api/admin/invite-user', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sbSession.access_token}`
+          },
+          body: JSON.stringify({ email, mode, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `Gagal (${res.status})`);
+        if (mode === 'create') {
+          showTeamFeedback(`Akun ${email} berhasil dibuat & langsung aktif!`);
+          const msg = `Halo! Ini akses login CCE Studio kamu:\nLink: ${location.origin}\nEmail: ${email}\nPassword: ${password}`;
+          document.getElementById('team-copy-text').value = msg;
+          copyBox?.classList.remove('hidden');
+        } else {
+          showTeamFeedback(`Email undangan berhasil dikirim ke ${email}!`);
+        }
+        document.getElementById('cloud-add-user-form').reset();
+        loadTeamUsers();
+      } catch (err) {
+        showTeamFeedback(err.message, true);
+      } finally {
+        btn.disabled = false;
+        const isCreate = document.querySelector('input[name="team-mode"]:checked')?.value === 'create';
+        btn.textContent = isCreate ? 'Tambah Anggota' : 'Kirim Undangan Email';
+      }
+    });
+
+    document.getElementById('team-copy-btn')?.addEventListener('click', () => {
+      const txt = document.getElementById('team-copy-text')?.value || '';
+      navigator.clipboard?.writeText(txt).then(() => toast('Pesan login disalin untuk WhatsApp!', 'success'));
+    });
+  }
+
+</script>
+
+  <!-- Cloud Supabase Auth, Sync & Admin Team Modal -->
+  <div id="cloud-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Cloud Supabase & Tim</h3>
+          <p id="cloud-modal-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Login tim, sinkron data, dan kelola anggota</p>
+        </div>
+        <button id="close-cloud-modal" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <!-- Not Configured Notice -->
+      <div id="cloud-unconfigured-view" class="hidden p-5 text-xs text-slate-600 dark:text-slate-300">
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+          <p class="font-bold">Supabase belum terdeteksi dari server.</p>
+          <p class="mt-1">Pastikan <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> sudah diatur di Vercel, lalu <code>api/health.js</code> sudah memakai versi terbaru.</p>
+        </div>
+      </div>
+
+      <!-- Login View -->
+      <form id="cloud-login-view" class="hidden space-y-3 p-5 text-xs">
+        <div>
+          <label class="mb-1 block font-semibold text-slate-700 dark:text-slate-200">Email Tim</label>
+          <input id="cloud-login-email" type="email" required placeholder="nama@domain.com" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="mb-1 block font-semibold text-slate-700 dark:text-slate-200">Password</label>
+          <input id="cloud-login-password" type="password" required placeholder="Masukkan password" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+        <p id="cloud-login-error" class="hidden rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"></p>
+        <button id="cloud-login-submit" type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-bold text-white transition hover:bg-indigo-700">Masuk ke Cloud Studio</button>
+        <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">Akun anggota dibuat / diundang oleh Admin tim.</p>
+      </form>
+
+      <!-- Authenticated View -->
+      <div id="cloud-auth-view" class="hidden text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+          <div class="min-w-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Terhubung</span>
+            <p id="cloud-user-email" class="truncate font-bold text-slate-800 dark:text-slate-100"></p>
+          </div>
+          <button id="cloud-logout-btn" class="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">Keluar</button>
+        </div>
+
+        <div class="flex border-b border-slate-200 px-5 pt-2 dark:border-slate-800">
+          <button data-cloud-tab="sync" class="border-b-2 border-indigo-600 px-3 py-2 font-bold text-indigo-600 dark:text-indigo-400">Sinkron Data</button>
+          <button data-cloud-tab="team" class="border-b-2 border-transparent px-3 py-2 font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400">Kelola Tim</button>
+        </div>
+
+        <!-- Tab: Sync -->
+        <div id="cloud-panel-sync" class="space-y-3 p-5">
+          <p class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+            Simpan atau tarik data workspace aktif (produk, angle, hook, dan skrip) ke database cloud Supabase agar bisa dipakai bareng tim.
+          </p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="cloud-push-btn" class="rounded-xl bg-indigo-600 px-3 py-2.5 font-bold text-white transition hover:bg-indigo-700">Simpan ke Cloud</button>
+            <button id="cloud-pull-btn" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">Tarik dari Cloud</button>
+          </div>
+          <div id="cloud-sync-status" class="hidden rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"></div>
+        </div>
+
+        <!-- Tab: Team (Admin) -->
+        <div id="cloud-panel-team" class="hidden max-h-[65vh] space-y-3 overflow-y-auto p-5">
+          <form id="cloud-add-user-form" class="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+            <p class="font-bold text-slate-800 dark:text-slate-100">Tambah / Undang Anggota Tim</p>
+            <input id="team-email-input" type="email" required placeholder="anggota@domain.com" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900" />
+            <div class="flex gap-2 text-[11px]">
+              <label class="flex flex-1 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                <input type="radio" name="team-mode" value="create" checked />
+                <span>Buat + Password</span>
+              </label>
+              <label class="flex flex-1 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                <input type="radio" name="team-mode" value="invite" />
+                <span>Kirim Undangan Email</span>
+              </label>
+            </div>
+            <input id="team-password-input" type="text" placeholder="Password awal (min. 6 karakter)" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900" />
+            <button id="team-submit-btn" type="submit" class="w-full rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white transition hover:bg-emerald-700">Tambah Anggota</button>
+          </form>
+
+          <div id="team-feedback" class="hidden rounded-lg px-3 py-2 text-[11px]"></div>
+          <div id="team-copy-box" class="hidden space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
+            <p class="text-[11px] font-bold text-emerald-800 dark:text-emerald-200">Siap kirim via WhatsApp:</p>
+            <textarea id="team-copy-text" readonly rows="4" class="w-full rounded-lg border border-emerald-200 bg-white p-2 font-mono text-[11px] text-slate-800 dark:border-emerald-900 dark:bg-slate-900 dark:text-slate-100"></textarea>
+            <button id="team-copy-btn" type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700">Salin Pesan Login</button>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <p class="font-bold text-slate-700 dark:text-slate-200">Daftar Anggota Terdaftar</p>
+              <button id="team-refresh-btn" type="button" class="text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400">Muat ulang</button>
+            </div>
+            <div id="team-users-list" class="space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              <p class="rounded-lg bg-slate-50 p-2.5 text-slate-500 dark:bg-slate-800">Klik "Kelola Tim" atau "Muat ulang" untuk memuat daftar.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
